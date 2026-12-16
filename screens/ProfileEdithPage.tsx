@@ -21,6 +21,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from '@react-navigation/native';
 import { useContext } from 'react';
 import { AuthContext } from '../App';
+import * as authService from '../services/authService';
 
 // Example country list (expand as needed)
 const countries = [
@@ -76,28 +77,70 @@ const languages = [
 ];
 
 export default function ProfileEdithPage() {
-  const [selectedCountry, setSelectedCountry] = useState(countries[0]);
-  const [phone, setPhone] = useState('');
+  const { profile, updateProfile, refreshProfile } = useContext(AuthContext);
+  const initialCountry =
+    countries.find(c => `+${c.callingCode}` === profile?.country_code) || countries[0];
+  const initialLang =
+    languages.find(l => l.code === profile?.preferred_language) || null;
+
+  const [selectedCountry, setSelectedCountry] = useState(initialCountry);
+  const [phone, setPhone] = useState(profile?.phone_number || '');
   const [modalVisible, setModalVisible] = useState(false);
 
   const [showDropdown, setShowDropdown] = useState(false);
-  const [selectedLanguage, setSelectedLanguage] = useState(null);
+  const [selectedLanguage, setSelectedLanguage] = useState(initialLang);
 
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(profile?.date_of_birth || '');
+  const [isoBirthDate, setIsoBirthDate] = useState(profile?.date_of_birth || '');
   const [showPicker, setShowPicker] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const navigation = useNavigation();
-  const { profile, updateProfile } = useContext(AuthContext);
-  const [selectedImage, setSelectedImage] = useState(null);
+  const [selectedImage, setSelectedImage] = useState<string | null>(profile?.image || null);
+  const [selectedImageAsset, setSelectedImageAsset] = useState<{
+    uri: string;
+    name?: string;
+    type?: string;
+  } | null>(null);
 
   // 3. Initialize name from existing profile
-  const [name, setName] = useState(profile.name);
+  const [name, setName] = useState(profile?.name || '');
 
   // 4. Add the handleSave function inside the component
-  const handleSave = () => {
-    updateProfile({ name, image: selectedImage });
-    navigation.goBack();
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const trimmed = name.trim();
+      const parts = trimmed.split(' ');
+      const firstname = parts[0] || profile?.firstname || '';
+      const surname = parts.slice(1).join(' ') || profile?.surname || '';
+
+      await authService.updateProfile({
+        firstname,
+        surname,
+        phone_number: phone.trim() || undefined,
+        country_code: `+${selectedCountry.callingCode}`,
+        preferred_language: selectedLanguage?.code || undefined,
+        date_of_birth: isoBirthDate || undefined,
+      });
+
+      if (selectedImageAsset) {
+        await authService.uploadAvatar(selectedImageAsset);
+      }
+
+      if (refreshProfile) {
+        await refreshProfile();
+      } else {
+        updateProfile({ name: trimmed, image: selectedImage });
+      }
+      navigation.goBack();
+    } catch (err: any) {
+      Alert.alert('Update Failed', err?.message || 'Unable to save profile');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const onChange = (event, selectedDate) => {
@@ -115,6 +158,7 @@ export default function ProfileEdithPage() {
         d.getFullYear();
 
       setDate(formatted);
+      setIsoBirthDate(d.toISOString().split('T')[0]);
     }
   };
 
@@ -141,8 +185,15 @@ export default function ProfileEdithPage() {
       },
       response => {
         if (response.didCancel || response.errorCode) return;
-
-        setSelectedImage(response.assets[0].uri);
+        const asset = response.assets?.[0];
+        if (asset?.uri) {
+          setSelectedImage(asset.uri);
+          setSelectedImageAsset({
+            uri: asset.uri,
+            name: asset.fileName || 'avatar.jpg',
+            type: asset.type || 'image/jpeg',
+          });
+        }
       },
     );
   };
@@ -156,8 +207,15 @@ export default function ProfileEdithPage() {
       },
       response => {
         if (response.didCancel || response.errorCode) return;
-
-        setSelectedImage(response.assets[0].uri);
+        const asset = response.assets?.[0];
+        if (asset?.uri) {
+          setSelectedImage(asset.uri);
+          setSelectedImageAsset({
+            uri: asset.uri,
+            name: asset.fileName || 'avatar.jpg',
+            type: asset.type || 'image/jpeg',
+          });
+        }
       },
     );
   };
@@ -223,6 +281,8 @@ export default function ProfileEdithPage() {
 
             <TextInput
               placeholder="Enter Email"
+              value={profile?.email || ''}
+              editable={false}
               style={{
                 height: 46,
                 borderWidth: 1,
@@ -412,13 +472,17 @@ export default function ProfileEdithPage() {
           <View>
             <PasswordInput
               label="Create Password"
-              onChange={value => console.log('Password:', value)}
+              onChange={setNewPassword}
             />
           </View>
         </View>
 
-        <TouchableOpacity style={styles.savebox} onPress={handleSave}>
-          <Text style={styles.savetext}>Save</Text>
+        <TouchableOpacity
+          style={styles.savebox}
+          onPress={handleSave}
+          disabled={saving}
+        >
+          <Text style={styles.savetext}>{saving ? 'Saving...' : 'Save'}</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

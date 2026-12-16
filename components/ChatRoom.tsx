@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useRef } from 'react';
+import React, { useContext, useEffect, useState, useRef } from 'react';
 import {
   View,
   TextInput,
@@ -24,12 +24,17 @@ import FamilyGroupInfo from '../components/FamilyGroupInfo';
 // 1. IMPORT YOUR CALL SCREENS
 import CallScreen from './CallScreen';
 import VideoCallScreen from './VideoCallScreen';
+import { AuthContext } from '../App';
+import * as featuresService from '../services/featuresService';
+import { resolveMediaUrl } from '../services/config';
 
 const { width, height } = Dimensions.get('window');
 
 export default function ChatRoom({ member, onBack }) {
+  const auth = useContext(AuthContext);
+  const currentUserId = auth?.profile?.id;
   const [inputText, setInputText] = useState('');
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState<any[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
   const [isInfoVisible, setIsInfoVisible] = useState(false);
@@ -43,12 +48,45 @@ export default function ChatRoom({ member, onBack }) {
 
   const flatListRef = useRef(null);
 
-  const formatTime = () => {
-    return new Date().toLocaleTimeString([], {
+  const formatTime = (iso?: string) => {
+    const d = iso ? new Date(iso) : new Date();
+    return d.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
     });
   };
+
+  const mapBackendMessage = (m: any) => ({
+    id: String(m.id),
+    text: m.content,
+    image: resolveMediaUrl(m.media_url),
+    sender: m.sender_id === currentUserId ? 'me' : 'them',
+    time: formatTime(m.created_at),
+    status: 'read',
+  });
+
+  useEffect(() => {
+    if (!member?.id) return;
+    let active = true;
+
+    const loadMessages = async () => {
+      try {
+        const list = await featuresService.getChatMessages(member.id);
+        if (!active) return;
+        setMessages(list.map(mapBackendMessage));
+        await featuresService.markChatChannelRead(member.id);
+      } catch (err) {
+        console.error('Failed to load chat messages', err);
+      }
+    };
+
+    loadMessages();
+    const interval = setInterval(loadMessages, 5000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [member?.id, currentUserId]);
 
   const saveImage = async () => {
     try {
@@ -61,55 +99,58 @@ export default function ChatRoom({ member, onBack }) {
 
   const handlePickImage = () => {
     const options = { mediaType: 'photo', quality: 1 };
-    launchImageLibrary(options, response => {
+    launchImageLibrary(options, async response => {
       if (response.didCancel || response.errorMessage) return;
       const source = response.assets[0];
+      const tempId = Date.now().toString();
       const newMsg = {
-        id: Date.now().toString(),
+        id: tempId,
         image: source.uri,
         sender: 'me',
         time: formatTime(),
         status: 'sent',
       };
       setMessages(prev => [...prev, newMsg]);
-      simulateResponse();
+      if (member?.id) {
+        try {
+          const sent = await featuresService.sendChatMessage(member.id, {
+            content: '[Photo]',
+            media_url: source.uri,
+          });
+          setMessages(prev =>
+            prev.map(m => (m.id === tempId ? mapBackendMessage(sent) : m)),
+          );
+        } catch (err) {
+          console.error('Failed to send photo message', err);
+        }
+      }
     });
   };
 
-  const sendMessage = () => {
+  const sendMessage = async () => {
     if (inputText.trim().length === 0) return;
+    const text = inputText.trim();
+    const tempId = Date.now().toString();
     const newMessage = {
-      id: Date.now().toString(),
-      text: inputText,
+      id: tempId,
+      text,
       sender: 'me',
       time: formatTime(),
       status: 'sent',
     };
     setMessages(prev => [...prev, newMessage]);
     setInputText('');
-    simulateResponse();
-  };
 
-  const simulateResponse = () => {
-    setTimeout(() => {
-      setIsTyping(true);
-      setTimeout(() => {
-        const reply = {
-          id: (Date.now() + 1).toString(),
-          text: 'That looks great! Let me know if you need anything else.',
-          sender: 'them',
-          time: formatTime(),
-        };
+    if (member?.id) {
+      try {
+        const sent = await featuresService.sendChatMessage(member.id, { content: text });
         setMessages(prev =>
-          prev
-            .map(msg =>
-              msg.sender === 'me' ? { ...msg, status: 'read' } : msg,
-            )
-            .concat(reply),
+          prev.map(m => (m.id === tempId ? mapBackendMessage(sent) : m)),
         );
-        setIsTyping(false);
-      }, 2000);
-    }, 1000);
+      } catch (err) {
+        console.error('Failed to send message', err);
+      }
+    }
   };
 
   const renderMessage = ({ item }) => (

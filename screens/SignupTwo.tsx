@@ -7,18 +7,53 @@ import {
   Modal,
   StyleSheet,
   Image,
+  Alert,
 } from 'react-native';
 import React, { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import BackButton from '../components/BackButton';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import FamilyRoleDropdown from '../components/FamilyRoleDropdown ';
+import * as authService from '../services/authService';
 
 export default function SignupTwo() {
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const userId = route.params?.userId;
+  const email = route.params?.email || '';
+
   const [selectedNumber, setSelectedNumber] = useState('');
+  const [roleInFamily, setRoleInFamily] = useState('');
+  const [familySpaceName, setFamilySpaceName] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const numbers = Array.from({ length: 10 }, (_, i) => i + 1);
   const [selectedIcons, setSelectedIcons] = useState([]);
+
+  const handleContinue = async () => {
+    if (!familySpaceName.trim()) {
+      Alert.alert('Missing Details', 'Please enter a family space name.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      if (userId) {
+        await authService.signupFamily({
+          user_id: userId,
+          family_size: Number(selectedNumber) || 1,
+          role_in_family: roleInFamily || 'manager',
+          family_space_name: familySpaceName.trim(),
+          priorities: selectedIcons,
+        });
+      }
+      navigation.navigate('OtpVerification', { email });
+    } catch (err: any) {
+      Alert.alert('Setup Failed', err?.message || 'Unable to set up family space');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const toggleIcon = key => {
     setSelectedIcons(prev => {
@@ -111,7 +146,7 @@ export default function SignupTwo() {
           {/** FAMILY DROP DOWN */}
 
           <View>
-            <FamilyRoleDropdown />
+            <FamilyRoleDropdown onSelect={setRoleInFamily} />
           </View>
 
           {/** SET UP YOUR FAMILY SPACE */}
@@ -121,6 +156,8 @@ export default function SignupTwo() {
             <Text style={styles.inputtext1}>Set up your family space</Text>{' '}
             <TextInput
               placeholder="Enter preferred family space name"
+              value={familySpaceName}
+              onChangeText={setFamilySpaceName}
               style={{
                 height: 46,
                 borderWidth: 1,
@@ -204,9 +241,15 @@ export default function SignupTwo() {
               </Text>
             </View>
 
-            <View style={styles.continueBtn}>
-              <Text style={styles.continuetxt}>Continue</Text>
-            </View>
+            <TouchableOpacity
+              style={styles.continueBtn}
+              onPress={handleContinue}
+              disabled={submitting}
+            >
+              <Text style={styles.continuetxt}>
+                {submitting ? 'Saving...' : 'Continue'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </View>

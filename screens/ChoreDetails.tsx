@@ -15,7 +15,7 @@ import { useChores } from '../context/ChoreContext';
 const ChoreDetails = ({ route, navigation }: any) => {
   const { item } = route.params;
   const [isDeleteVisible, setIsDeleteVisible] = useState(false);
-  const { deleteChore } = useChores(); // Access delete function
+  const { deleteChore, toggleStatus } = useChores(); // Access delete function
 
   const detailFields = [
     { label: 'Assigned to', value: `${item.assigneeCount} members` },
@@ -58,7 +58,12 @@ const ChoreDetails = ({ route, navigation }: any) => {
         <View style={styles.titleRow}>
           <Text style={styles.mainTitle}>{item.title}</Text>
           <View style={styles.actionIcons}>
-            <TouchableOpacity onPress={() => console.log('Complete')}>
+            <TouchableOpacity
+              onPress={() => {
+                toggleStatus(item.id);
+                navigation.goBack();
+              }}
+            >
               <Icon
                 name="check-circle"
                 size={20}

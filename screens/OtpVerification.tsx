@@ -1,8 +1,62 @@
-import { StyleSheet, Text, View } from 'react-native';
-import React from 'react';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View, Alert } from 'react-native';
+import React, { useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import * as authService from '../services/authService';
 
 export default function OtpVerification() {
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const email = route.params?.email || '';
+  const isResetFlow = !!route.params?.isResetFlow;
+
+  const [digits, setDigits] = useState(['', '', '', '']);
+  const [submitting, setSubmitting] = useState(false);
+  const inputRefs = [useRef<TextInput>(null), useRef<TextInput>(null), useRef<TextInput>(null), useRef<TextInput>(null)];
+
+  const handleDigitChange = (index: number, value: string) => {
+    const clean = value.replace(/[^0-9]/g, '').slice(-1);
+    const next = [...digits];
+    next[index] = clean;
+    setDigits(next);
+    if (clean && index < 3) {
+      inputRefs[index + 1].current?.focus();
+    }
+  };
+
+  const handleVerify = async () => {
+    const code = digits.join('');
+    if (code.length < 4) {
+      Alert.alert('Invalid Code', 'Please enter the 4-digit OTP code.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      if (isResetFlow) {
+        await authService.verifyResetOtp(email, code);
+        navigation.navigate('ForgotPassword2', { email });
+      } else {
+        await authService.verifyOtp(email, code);
+        navigation.navigate('SuccessScreen');
+      }
+    } catch (err: any) {
+      Alert.alert('Verification Failed', err?.message || 'Invalid or expired OTP');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!email) return;
+    try {
+      if (isResetFlow) {
+        await authService.forgotPassword(email);
+      }
+      Alert.alert('OTP Sent', 'Please check your email for a new code.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not resend OTP');
+    }
+  };
   return (
     <SafeAreaView>
       <View style={styles.container}>
@@ -15,25 +69,40 @@ export default function OtpVerification() {
         <View style={styles.otpbox}>
           <Text style={styles.otptext}>
             Let's Please enter the verification code we sent to your mobile
-            (+234 545*****)or email (almal*****@example.com).
+            (+234 545*****)or email ({email || 'almal*****@example.com'}).
           </Text>
 
           <View style={styles.otpPinBox}>
-            <View style={styles.otpPin}></View>
-            <View style={styles.otpPin}></View>
-            <View style={styles.otpPin}></View>
-            <View style={styles.otpPin}></View>
+            {digits.map((digit, index) => (
+              <TextInput
+                key={index}
+                ref={inputRefs[index]}
+                style={[styles.otpPin, { textAlign: 'center', fontSize: 18 }]}
+                keyboardType="number-pad"
+                maxLength={1}
+                value={digit}
+                onChangeText={val => handleDigitChange(index, val)}
+              />
+            ))}
           </View>
           <View>
             <Text style={styles.otpcodetxt}>
               Resend Code(0:02s) Didn't receive the code?{' '}
-              <Text style={styles.otpResendtxt}>Click to Resend</Text>
+              <Text style={styles.otpResendtxt} onPress={handleResend}>
+                Click to Resend
+              </Text>
             </Text>
           </View>
 
-          <View style={styles.continuebtn}>
-            <Text style={styles.continuebtntext}>Continue</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.continuebtn}
+            onPress={handleVerify}
+            disabled={submitting}
+          >
+            <Text style={styles.continuebtntext}>
+              {submitting ? 'Verifying...' : 'Continue'}
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     </SafeAreaView>

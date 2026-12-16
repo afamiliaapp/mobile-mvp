@@ -5,60 +5,46 @@ import {
   View,
   TouchableOpacity,
 } from 'react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackButton from '../components/BackButton';
 import Icon from 'react-native-vector-icons/Feather';
 import AppContainer from '../components/AppContainer';
 import ThemedText from '../components/ThemedText';
-
-const notifications = [
-  {
-    id: 1,
-    title: 'David marked ‘Clean Room’ as done. Review it',
-    subtitle: 'David finished all her chores today',
-    date: '28 Jan 2024 | 04:45pm',
-  },
-  {
-    id: 2,
-    title: 'Sarah marked ‘Wash Dishes’ as done. Review it',
-    subtitle: 'Sarah completed all assigned tasks',
-    date: '28 Jan 2024 | 06:10pm',
-  },
-  {
-    id: 3,
-    title: 'John marked ‘Take Out Trash’ as done. Review it',
-    subtitle: "John wrapped up today's chores",
-    date: '29 Jan 2024 | 08:20am',
-  },
-  {
-    id: 4,
-    title: 'John marked ‘Take Out Trash’ as done. Review it',
-    subtitle: "John wrapped up today's chores",
-    date: '29 Jan 2024 | 08:20am',
-  },
-  {
-    id: 5,
-    title: 'John marked ‘Take Out Trash’ as done. Review it',
-    subtitle: "John wrapped up today's chores",
-    date: '29 Jan 2024 | 08:20am',
-  },
-  {
-    id: 6,
-    title: 'John marked ‘Take Out Trash’ as done. Review it',
-    subtitle: "John wrapped up today's chores",
-    date: '29 Jan 2024 | 08:20am',
-  },
-  {
-    id: 7,
-    title: 'John marked ‘Take Out Trash’ as done. Review it',
-    subtitle: "John wrapped up today's chores",
-    date: '29 Jan 2024 | 08:20am',
-  },
-];
+import * as featuresService from '../services/featuresService';
 
 export default function Notificationpage() {
   const [showMore, setShowMore] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+
+  useEffect(() => {
+    featuresService
+      .getNotifications()
+      .then(res => {
+        const mapped = (res.items || []).map(item => ({
+          id: item.id,
+          title: item.title,
+          subtitle: item.subtitle || '',
+          date: item.created_at
+            ? new Date(item.created_at).toLocaleString()
+            : '',
+          is_read: item.is_read,
+        }));
+        setNotifications(mapped);
+      })
+      .catch(err => console.error('Failed to load notifications', err));
+  }, []);
+
+  const handleMarkRead = async (id: number) => {
+    setNotifications(prev =>
+      prev.map(n => (n.id === id ? { ...n, is_read: true } : n)),
+    );
+    try {
+      await featuresService.markNotificationRead(id);
+    } catch (err) {
+      console.error('Failed to mark notification read', err);
+    }
+  };
 
   // Show only first 3 unless "Show more" is clicked
   const displayedNotifications = showMore
@@ -80,13 +66,18 @@ export default function Notificationpage() {
           style={styles.notificationbox}
         >
           {displayedNotifications.map(item => (
-            <View key={item.id} style={styles.notificationbox2}>
+            <TouchableOpacity
+              key={item.id}
+              style={styles.notificationbox2}
+              onPress={() => handleMarkRead(item.id)}
+              activeOpacity={0.8}
+            >
               <ThemedText variant="title" style={styles.title}>
                 {item.title}
               </ThemedText>
               <ThemedText style={styles.subtitle}>{item.subtitle}</ThemedText>
               <ThemedText style={styles.notedate}>{item.date}</ThemedText>
-            </View>
+            </TouchableOpacity>
           ))}
         </ScrollView>
 

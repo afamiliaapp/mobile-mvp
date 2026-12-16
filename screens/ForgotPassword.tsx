@@ -4,15 +4,38 @@ import {
   TextInput,
   View,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
-import React from 'react';
+import React, { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackButton from '../components/BackButton';
 import { useNavigation } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import * as authService from '../services/authService';
 
 export default function ForgotPassword() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
+  const [email, setEmail] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleContinue = async () => {
+    if (!email.trim()) {
+      Alert.alert('Missing Email', 'Please enter your email address.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await authService.forgotPassword(email.trim());
+      navigation.navigate('OtpVerification', {
+        email: email.trim(),
+        isResetFlow: true,
+      });
+    } catch (err: any) {
+      Alert.alert('Request Failed', err?.message || 'Unable to send reset code');
+    } finally {
+      setSubmitting(false);
+    }
+  };
   return (
     <SafeAreaView>
       <View style={styles.container}>
@@ -33,6 +56,10 @@ export default function ForgotPassword() {
           <Text style={styles.inputtext1}>Email</Text>{' '}
           <TextInput
             placeholder="Enter email"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
             style={{
               height: 46,
               borderWidth: 1,
@@ -45,10 +72,13 @@ export default function ForgotPassword() {
 
         <View style={styles.backbtn}>
           <TouchableOpacity
-            onPress={() => Navigation.navigate('')}
+            onPress={handleContinue}
+            disabled={submitting}
             style={styles.backbtnTouchable}
           >
-            <Text style={styles.backbtntext}>Continue</Text>
+            <Text style={styles.backbtntext}>
+              {submitting ? 'Sending...' : 'Continue'}
+            </Text>
           </TouchableOpacity>
         </View>
 

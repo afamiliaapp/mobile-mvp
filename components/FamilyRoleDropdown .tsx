@@ -9,7 +9,7 @@ import {
 import React, { useState } from 'react';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
-export default function FamilyRoleDropdown() {
+export default function FamilyRoleDropdown({ onSelect }: { onSelect?: (role: string) => void } = {}) {
   const [selectedRole, setSelectedRole] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -76,6 +76,7 @@ export default function FamilyRoleDropdown() {
                     ]}
                     onPress={() => {
                       setSelectedRole(item);
+                      onSelect?.(item);
                       setModalVisible(false);
                     }}
                   >

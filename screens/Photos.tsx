@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -9,16 +9,20 @@ import {
   FlatList,
   TextInput,
   Image,
+  Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import PhotosBar from '../components/PhotosBar';
 import AddPhotoModal from '../components/AddPhotoModal';
 import AppContainer from '../components/AppContainer';
 import AlbumDetail from '../components/AlbumDetail';
-// Import your new component
+import * as domainService from '../services/domainService';
+import { resolveMediaUrl } from '../services/config';
 
 type PhotoItem = {
   id: string;
+  albumId?: number;
+  photoId?: number;
   album: string;
   time: string;
   date: string;
@@ -28,6 +32,7 @@ type PhotoItem = {
 
 const Photos = () => {
   const [isModalVisible, setModalVisible] = useState(false);
+  const [albumsMap, setAlbumsMap] = useState<Record<string, number>>({});
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [activeTab, setActiveTab] = useState<'Albums' | 'Photos'>('Photos');
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,6 +41,42 @@ const Photos = () => {
   const [selectedAlbumName, setSelectedAlbumName] = useState<string | null>(
     null,
   );
+
+  const loadAlbums = async () => {
+    try {
+      const albums = await domainService.getAlbums();
+      const nameToId: Record<string, number> = {};
+      const flatPhotos: PhotoItem[] = [];
+      for (const album of albums) {
+        nameToId[album.name] = album.id;
+        for (const p of album.photos || []) {
+          const uploaded = p.uploaded_at ? new Date(p.uploaded_at) : new Date();
+          flatPhotos.push({
+            id: String(p.id),
+            albumId: album.id,
+            photoId: p.id,
+            album: album.name,
+            uri: resolveMediaUrl(p.file_path) || p.file_path,
+            fileName: (p.file_path || 'photo.jpg').split('/').pop() || 'photo.jpg',
+            time: uploaded.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            date: uploaded.toLocaleDateString('en-GB', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            }),
+          });
+        }
+      }
+      setAlbumsMap(nameToId);
+      setPhotos(flatPhotos);
+    } catch (err) {
+      console.error('Failed to load albums', err);
+    }
+  };
+
+  useEffect(() => {
+    loadAlbums();
+  }, []);
 
   const renderPhotoItem = ({ item }: { item: PhotoItem }) => (
     <TouchableOpacity
@@ -54,27 +95,38 @@ const Photos = () => {
     </TouchableOpacity>
   );
 
-  const handleSave = (album: string, fileUri: string, fileName: string) => {
-    const now = new Date();
-    const newPhoto: PhotoItem = {
-      id: Date.now().toString(),
-      album,
-      uri: fileUri,
-      fileName,
-      time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      date: now.toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
-    };
-    setPhotos(prev => [newPhoto, ...prev]);
-    setModalVisible(false);
+  const handleSave = async (album: string, fileUri: string, fileName: string) => {
+    try {
+      let albumId = albumsMap[album];
+      if (!albumId) {
+        const createdAlbum = await domainService.createAlbum({ name: album });
+        albumId = createdAlbum.id;
+        setAlbumsMap(prev => ({ ...prev, [album]: albumId }));
+      }
+      await domainService.uploadAlbumPhoto(albumId, {
+        uri: fileUri,
+        name: fileName,
+      });
+      await loadAlbums();
+      setModalVisible(false);
+    } catch (err: any) {
+      Alert.alert('Upload Failed', err?.message || 'Unable to upload photo');
+    }
   };
 
   // ── DELETE LOGIC: Remove specific photos ──────────────
-  const handleDeletePhotos = (ids: string[]) => {
+  const handleDeletePhotos = async (ids: string[]) => {
+    const targets = photos.filter(p => ids.includes(p.id));
     setPhotos(prev => prev.filter(p => !ids.includes(p.id)));
+    for (const target of targets) {
+      if (target.albumId && target.photoId) {
+        try {
+          await domainService.deleteAlbumPhoto(target.albumId, target.photoId);
+        } catch (err) {
+          console.error('Failed to delete photo', err);
+        }
+      }
+    }
   };
 
   const displayData = useMemo(() => {
@@ -126,9 +178,17 @@ const Photos = () => {
           photos={albumPhotos}
           onBack={() => setSelectedAlbumName(null)}
           onDeleteSelected={handleDeletePhotos}
-          onDeleteAlbum={() => {
-            handleDeletePhotos(albumPhotos.map(p => p.id));
+          onDeleteAlbum={async () => {
+            const albumId = albumsMap[selectedAlbumName];
+            setPhotos(prev => prev.filter(p => p.album !== selectedAlbumName));
             setSelectedAlbumName(null);
+            if (albumId) {
+              try {
+                await domainService.deleteAlbum(albumId);
+              } catch (err) {
+                console.error('Failed to delete album', err);
+              }
+            }
           }}
         />
       </AppContainer>

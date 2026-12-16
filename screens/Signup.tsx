@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Image,
   ScrollView,
+  Alert,
 } from 'react-native';
 import React, { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +17,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import PasswordInput from '../components/PasswordInput';
 import { useNavigation } from '@react-navigation/native';
 import BackButton from '../components/BackButton';
+import * as authService from '../services/authService';
 
 // Example country list (expand as needed)
 const countries = [
@@ -71,6 +73,8 @@ const languages = [
 ];
 
 const Signup = () => {
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [selectedCountry, setSelectedCountry] = useState(countries[0]);
   const [phone, setPhone] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
@@ -79,6 +83,9 @@ const Signup = () => {
   const [selectedLanguage, setSelectedLanguage] = useState(null);
 
   const [date, setDate] = useState('');
+  const [isoBirthDate, setIsoBirthDate] = useState('1995-01-01');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -97,10 +104,38 @@ const Signup = () => {
         d.getFullYear();
 
       setDate(formatted);
+      setIsoBirthDate(d.toISOString().split('T')[0]);
     }
   };
 
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
+
+  const handleContinue = async () => {
+    if (!fullName.trim() || !email.trim() || !phone.trim() || !password) {
+      Alert.alert('Missing Details', 'Please complete all required fields.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await authService.signup({
+        fullname: fullName.trim(),
+        email: email.trim(),
+        country_code: `+${selectedCountry.callingCode}`,
+        phone_number: phone.trim(),
+        preferred_language: selectedLanguage?.code || 'en',
+        date_of_birth: isoBirthDate,
+        password,
+      });
+      navigation.navigate('SignupTwo', {
+        userId: res.user_id,
+        email: email.trim(),
+      });
+    } catch (err: any) {
+      Alert.alert('Sign Up Failed', err?.message || 'Unable to create account');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <SafeAreaView showsVerticalScrollIndicator={false}>
@@ -120,6 +155,8 @@ const Signup = () => {
 
               <TextInput
                 placeholder="Enter full name"
+                value={fullName}
+                onChangeText={setFullName}
                 style={{
                   height: 46,
                   borderWidth: 1,
@@ -136,6 +173,10 @@ const Signup = () => {
 
               <TextInput
                 placeholder="Enter Email"
+                value={email}
+                onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
                 style={{
                   height: 46,
                   borderWidth: 1,
@@ -326,7 +367,7 @@ const Signup = () => {
             <View>
               <PasswordInput
                 label="Create Password"
-                onChange={value => console.log('Password:', value)}
+                onChange={value => setPassword(value)}
               />
             </View>
           </View>
@@ -334,9 +375,11 @@ const Signup = () => {
           {/** SIGN IN  WITH GOOGLE*/}
 
           <View style={styles.SignInButtonbox}>
-            <TouchableOpacity onPress={() => navigation.navigate('SignupTwo')}>
+            <TouchableOpacity onPress={handleContinue} disabled={submitting}>
               <View style={styles.SignInButton}>
-                <Text style={styles.SignInButtonText}>Continue</Text>
+                <Text style={styles.SignInButtonText}>
+                  {submitting ? 'Creating...' : 'Continue'}
+                </Text>
               </View>{' '}
             </TouchableOpacity>
 

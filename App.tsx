@@ -18,24 +18,84 @@ import { MenuProvider } from './context/Menucontex';
 import { ChoreProvider } from './context/ChoreContext';
 import { MealProvider } from './context/MealContext';
 import { BudgetProvider } from './context/BudgetContext';
+import { getAuthToken, setUnauthorizedHandler } from './services/api';
+import { resolveMediaUrl } from './services/config';
+import * as authService from './services/authService';
 
 // 1. Simple Auth Context Setup
-export const AuthContext = createContext();
+export const AuthContext = createContext<any>(null);
 
-const AuthProvider = ({ children }) => {
+const mapUserToProfile = (user: authService.UserProfile) => ({
+  ...user,
+  name: user.name || `${user.firstname} ${user.surname}`.trim() || user.email,
+  image: resolveMediaUrl(user.avatar_url),
+});
+
+const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [profile, setProfile] = useState({
+  const [authLoading, setAuthLoading] = useState(true);
+  const [profile, setProfile] = useState<any>({
     name: '...',
     image: null,
   });
 
-  const login = () => setIsAuthenticated(true);
-  const logout = () => setIsAuthenticated(false);
-  const updateProfile = data => setProfile(prev => ({ ...prev, ...data }));
+  const logout = async () => {
+    await authService.logout();
+    setIsAuthenticated(false);
+    setProfile({ name: '...', image: null });
+  };
+
+  const refreshProfile = async () => {
+    const user = await authService.getMe();
+    setProfile(mapUserToProfile(user));
+    return user;
+  };
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      logout();
+    });
+
+    const restoreSession = async () => {
+      try {
+        const token = await getAuthToken();
+        if (token) {
+          await refreshProfile();
+          setIsAuthenticated(true);
+        }
+      } catch {
+        await authService.logout();
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
+    restoreSession();
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  const login = async (email?: string, password?: string) => {
+    if (email && password) {
+      await authService.login(email, password);
+      await refreshProfile();
+    }
+    setIsAuthenticated(true);
+  };
+
+  const updateProfile = (data: Record<string, any>) =>
+    setProfile((prev: any) => ({ ...prev, ...data }));
 
   return (
     <AuthContext.Provider
-      value={{ isAuthenticated, login, logout, profile, updateProfile }}
+      value={{
+        isAuthenticated,
+        authLoading,
+        login,
+        logout,
+        profile,
+        updateProfile,
+        refreshProfile,
+      }}
     >
       {children}
     </AuthContext.Provider>

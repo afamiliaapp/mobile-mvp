@@ -7,6 +7,8 @@ import {
   Modal,
   TextInput,
   ScrollView,
+  Alert,
+  Share,
 } from 'react-native';
 import React, { useEffect, useState, useContext } from 'react';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -16,23 +18,69 @@ import BackButton from './BackButton';
 import ThemedText from './ThemedText';
 import { ThemeContext } from '../context/ThemeContext';
 import AppContainer from './AppContainer';
+import * as familyService from '../services/familyService';
+import { resolveMediaUrl } from '../services/config';
 
 export default function MemberList() {
   const [showModal, setShowModal] = useState(false);
   const [showModalEdit, setShowModalEdit] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [editingMemberId, setEditingMemberId] = useState(null);
+  const [editingMemberId, setEditingMemberId] = useState<any>(null);
   const [showModalShare, setShowModalShare] = useState(false);
+  const [shareLink, setShareLink] = useState('');
   const [showModalDelete, setShowModalDelete] = useState(false);
   const [accepted, setAccepted] = useState(false);
-  const [selectedMember, setSelectedMember] = useState(null);
+  const [selectedMember, setSelectedMember] = useState<any>(null);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [birthdate, setBirthdate] = useState(null);
-  const [passport, setPassport] = useState(null);
+  const [birthdate, setBirthdate] = useState<Date | null>(null);
+  const [passport, setPassport] = useState<any>(null);
 
   const { theme } = useContext(ThemeContext);
+
+  const mapBackendMember = (m: familyService.FamilyMemberItem) => {
+    const userAvatar = resolveMediaUrl(m.user?.avatar_url);
+    return {
+      id: m.id,
+      name:
+        m.display_name ||
+        m.user?.name ||
+        `${m.user?.firstname || ''} ${m.user?.surname || ''}`.trim() ||
+        m.user?.email ||
+        'Member',
+      role: m.role,
+      addedAt: m.joined_at ? new Date(m.joined_at).toLocaleDateString() : '',
+      avatar: userAvatar ? { uri: userAvatar } : require('../assets/avata.png'),
+      email: m.user?.email || '',
+      birthdate: m.birthdate ? new Date(m.birthdate) : null,
+      passport: m.passport ? { uri: m.passport, name: m.passport } : null,
+    };
+  };
+
+  const loadMembers = async () => {
+    try {
+      const list = await familyService.getMembers();
+      setMembers(list.map(mapBackendMember));
+    } catch (err) {
+      console.error('Failed to load family members', err);
+    }
+  };
+
+  useEffect(() => {
+    loadMembers();
+  }, []);
+
+  const openShareLinkModal = async () => {
+    setShowModal(false);
+    setShowModalShare(true);
+    try {
+      const res = await familyService.createInviteLink({ role: 'member' });
+      setShareLink(`afamilia://invite/${res.token}`);
+    } catch (err: any) {
+      Alert.alert('Link Error', err?.message || 'Unable to generate invite link');
+    }
+  };
 
   useEffect(() => {
     if (!showModalDelete) {
@@ -56,81 +104,65 @@ export default function MemberList() {
     }
   };
 
-  const sendInvite = () => {
+  const sendInvite = async () => {
     if (!role || !name || !email) {
       alert('Please fill all required fields');
       return;
     }
 
-    const newMember = {
-      id: Date.now(),
-      name,
-      role,
-      addedAt: new Date().toLocaleDateString(),
-      avatar: require('../assets/avata.png'), // default avatar
-      email,
-      birthdate,
-      passport,
-    };
+    try {
+      await familyService.inviteMember({
+        type: 'email',
+        value: email.trim(),
+        role,
+      });
+      await loadMembers();
 
-    setMembers(prev => [...prev, newMember]);
-
-    // Reset form
-    setRole('');
-    setName('');
-    setEmail('');
-    setBirthdate(null);
-    setPassport(null);
-    setShowRoleDropdown(false);
-
-    setShowModal(false);
+      setRole('');
+      setName('');
+      setEmail('');
+      setBirthdate(null);
+      setPassport(null);
+      setShowRoleDropdown(false);
+      setShowModal(false);
+      Alert.alert('Invite Sent', `Invitation sent to ${email.trim()}`);
+    } catch (err: any) {
+      Alert.alert('Invite Failed', err?.message || 'Unable to invite member');
+    }
   };
 
-  const updateMember = () => {
+  const updateMember = async () => {
     if (!role || !name || !editingMemberId) {
       alert('Please fill all required fields');
       return;
     }
 
-    setMembers(prev =>
-      prev.map(member =>
-        member.id === editingMemberId
-          ? {
-              ...member,
-              name,
-              role,
-              email,
-              birthdate,
-              passport,
-            }
-          : member,
-      ),
-    );
+    try {
+      await familyService.updateMember(editingMemberId, {
+        role,
+        display_name: name.trim(),
+        birthdate: birthdate ? birthdate.toISOString().split('T')[0] : undefined,
+        passport: passport?.name || undefined,
+      });
+      await loadMembers();
 
-    // Reset & close
-    setEditingMemberId(null);
-    setRole('');
-    setName('');
-    setEmail('');
-    setBirthdate(null);
-    setPassport(null);
-    setShowRoleDropdown(false);
-
-    setShowModalEdit(false);
+      setEditingMemberId(null);
+      setRole('');
+      setName('');
+      setEmail('');
+      setBirthdate(null);
+      setPassport(null);
+      setShowRoleDropdown(false);
+      setShowModalEdit(false);
+    } catch (err: any) {
+      Alert.alert('Update Failed', err?.message || 'Unable to update member');
+    }
   };
 
   const [role, setRole] = useState('');
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
 
-  const [members, setMembers] = useState([
-    {
-      id: 1,
-      name: 'Ifeoma Orji',
-      role: 'Mother',
-      addedAt: '29th Feb 2025',
-      avatar: require('../assets/avata.png'),
-    },
-  ]);
+  const [members, setMembers] = useState<any[]>([]);
 
   const roles = [
     'Father',
@@ -235,10 +267,7 @@ export default function MemberList() {
                 <Text style={styles.modalTitle}>Add/Invite member</Text>
                 <View style={styles.modalsharebox}>
                   <TouchableOpacity
-                    onPress={() => {
-                      setShowModal(false); // 👈 close invite modal
-                      setShowModalShare(true);
-                    }}
+                    onPress={openShareLinkModal}
                   >
                     <Text style={styles.modalsharetxt}>Share Link</Text>
                   </TouchableOpacity>
@@ -533,13 +562,20 @@ export default function MemberList() {
                 <TextInput
                   placeholder="yourlink@Afamilia"
                   style={styles.input}
-                  value={name}
-                  onChangeText={setName}
+                  value={shareLink}
+                  onChangeText={setShareLink}
                 />
               </View>
 
               {/* Buttons */}
-              <TouchableOpacity style={styles.sendBtn2}>
+              <TouchableOpacity
+                style={styles.sendBtn2}
+                onPress={() => {
+                  if (shareLink) {
+                    Share.share({ message: `Join my family space on Afamilia: ${shareLink}` });
+                  }
+                }}
+              >
                 <Text style={styles.sendText}>Share Via</Text>
               </TouchableOpacity>
 
@@ -608,16 +644,19 @@ export default function MemberList() {
                     !accepted && styles.deleteBtnDisabled,
                   ]}
                   disabled={!accepted}
-                  onPress={() => {
+                  onPress={async () => {
                     if (!selectedMember) return;
-
-                    setMembers(prev =>
-                      prev.filter(m => m.id !== selectedMember.id),
-                    );
-
-                    setAccepted(false);
-                    setShowModalDelete(false);
-                    setSelectedMember(null);
+                    try {
+                      await familyService.deleteMember(selectedMember.id);
+                      setMembers(prev =>
+                        prev.filter(m => m.id !== selectedMember.id),
+                      );
+                      setAccepted(false);
+                      setShowModalDelete(false);
+                      setSelectedMember(null);
+                    } catch (err: any) {
+                      Alert.alert('Delete Failed', err?.message || 'Unable to remove member');
+                    }
                   }}
                 >
                   <Text

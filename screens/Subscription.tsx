@@ -5,15 +5,20 @@ import {
   StyleSheet,
   Text,
   View,
+  Alert,
 } from 'react-native';
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import AppContainer from '../components/AppContainer';
 import SubscriptionPlanBar from '../components/SubscriptionPlanBar';
 import BackButton from '../components/BackButton';
 import ThemedText from '../components/ThemedText';
 import { PaystackWebView } from 'react-native-paystack-webview';
+import { AuthContext } from '../App';
+import * as domainService from '../services/domainService';
 
 export default function Subscription() {
+  const auth = useContext(AuthContext);
+  const userEmail = auth?.profile?.email || 'user@email.com';
   const [billingType, setBillingType] = useState('monthly');
   const [selectedPlan, setSelectedPlan] = useState('free');
 
@@ -147,15 +152,25 @@ export default function Subscription() {
         <PaystackWebView
           paystackKey="pk_live_xxxxxxxxxxxxxxxxxxxxx"
           amount={amount}
-          billingEmail="user@email.com"
+          billingEmail={userEmail}
           activityIndicatorColor="green"
           onCancel={() => {
             setShowPaystack(false);
             console.log('Payment Cancelled');
           }}
-          onSuccess={res => {
+          onSuccess={async (res: any) => {
             setShowPaystack(false);
-            console.log('Payment Success:', res);
+            const reference =
+              res?.transactionRef?.reference ||
+              res?.data?.reference ||
+              res?.reference ||
+              `ref-${Date.now()}`;
+            try {
+              await domainService.verifySubscription({ reference });
+              Alert.alert('Subscription Active', 'Your payment has been verified.');
+            } catch (err: any) {
+              Alert.alert('Verification Failed', err?.message || 'Unable to verify payment.');
+            }
           }}
           autoStart={true}
         />
