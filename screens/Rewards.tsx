@@ -5,12 +5,14 @@ import {
   View,
   Pressable,
   ScrollView,
+  Alert,
 } from 'react-native';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import RewardsBar from '../components/RewardsBar';
 import AppContainer from '../components/AppContainer';
 import BackButton from '../components/BackButton';
 import ThemedText from '../components/ThemedText';
+import * as featuresService from '../services/featuresService';
 
 const recentActivities = [
   {
@@ -122,6 +124,63 @@ const tiers = [
 export default function Rewards() {
   const [activeTab, setActiveTab] = useState('tier');
   // 'activity' or 'tier'
+  const [summary, setSummary] = useState<any>(null);
+  const [activities, setActivities] = useState<any[]>([]);
+  const [tierList, setTierList] = useState<any[]>([]);
+  const [badges, setBadges] = useState<any[]>([]);
+
+  const loadRewards = async () => {
+    try {
+      const [sumRes, actRes, tiersRes, badgesRes] = await Promise.all([
+        featuresService.getRewardsSummary(),
+        featuresService.getRewardActivities(),
+        featuresService.getRewardTiers(),
+        featuresService.getBadges(),
+      ]);
+      setSummary(sumRes);
+      setActivities(
+        actRes.map((a: any) => ({
+          id: a.id,
+          title: a.description,
+          time: a.created_at ? new Date(a.created_at).toLocaleDateString() : '',
+          points: `${a.points >= 0 ? '+' : ''}${a.points} Points`,
+        })),
+      );
+      setTierList(
+        tiersRes.map((t: any) => ({
+          id: t.id,
+          title: t.name,
+          points: t.min_points,
+          requirements: [`Reach ${t.min_points} family reward points`],
+          reward: `Unlock ${t.name} badge`,
+        })),
+      );
+      setBadges(badgesRes);
+    } catch (err) {
+      console.error('Failed to load rewards', err);
+    }
+  };
+
+  useEffect(() => {
+    loadRewards();
+  }, []);
+
+  const handleClaimBadge = async (badgeId: number) => {
+    try {
+      await featuresService.claimBadge(badgeId);
+      Alert.alert('Reward Claimed', 'Badge claimed successfully!');
+      await loadRewards();
+    } catch (err: any) {
+      Alert.alert('Claim Failed', err?.message || 'Unable to claim badge');
+    }
+  };
+
+  const displayPoints = summary ? summary.user_points : 0;
+  const currentTierOrder = summary?.current_tier?.sort_order ?? 1;
+  const totalTiers = tierList.length || tiers.length;
+  const pointsToNext = summary?.points_to_next_tier ?? 0;
+  const displayedActivities = activities;
+  const displayedTiers = tierList.length > 0 ? tierList : tiers;
 
   return (
     <AppContainer>
@@ -146,12 +205,12 @@ export default function Rewards() {
             />
 
             <ThemedText variant="title" style={styles.cointext}>
-              234
+              {displayPoints}
             </ThemedText>
           </View>
           <View>
             <ThemedText style={styles.cointext2} variant="body">
-              Total Points Tier 1/5
+              Total Points Tier {currentTierOrder}/{totalTiers}
             </ThemedText>
           </View>
         </View>
@@ -168,10 +227,10 @@ export default function Rewards() {
         <View style={styles.progressbox}>
           <View>
             <ThemedText style={styles.progresstext1} variant="title">
-              You've Earned 234 Points
+              You've Earned {displayPoints} Points
             </ThemedText>
             <ThemedText style={styles.progresstext1} variant="body">
-              30 Points to next tier
+              {pointsToNext} Points to next tier
             </ThemedText>
           </View>
 
@@ -218,7 +277,7 @@ export default function Rewards() {
             style={styles.recentscroll}
             showsVerticalScrollIndicator={false}
           >
-            {recentActivities.map(item => (
+            {displayedActivities.map(item => (
               <View key={item.id} style={styles.recentsbox}>
                 <View style={styles.recentsbox1}>
                   <ThemedText variant="title">{item.title}</ThemedText>
@@ -238,36 +297,47 @@ export default function Rewards() {
             style={styles.progressscroll}
             showsVerticalScrollIndicator={false}
           >
-            {tiers.map(tier => (
-              <View key={tier.id} style={styles.progressbox2}>
-                <ThemedText style={styles.tiertitle} variant="title">
-                  {tier.title}
-                </ThemedText>
-
-                <View style={styles.requirmentbox}>
-                  <ThemedText
-                    style={styles.requirmentpointstxt}
-                    variant="title"
-                  >
-                    Unlock requirement ({tier.points} pts):
+            {displayedTiers.map(tier => {
+              const matchingBadge = badges.find(b => b.tier_id === tier.id || b.points_cost <= displayPoints);
+              return (
+                <Pressable
+                  key={tier.id}
+                  style={styles.progressbox2}
+                  onPress={() => {
+                    if (matchingBadge && !matchingBadge.claimed) {
+                      handleClaimBadge(matchingBadge.id);
+                    }
+                  }}
+                >
+                  <ThemedText style={styles.tiertitle} variant="title">
+                    {tier.title}
                   </ThemedText>
 
-                  <View style={styles.requirmentpointstxt2box}>
-                    {tier.requirements.map((req, index) => (
-                      <ThemedText
-                        key={index}
-                        style={styles.requirmentpointstxt2}
-                        variant="body"
-                      >
-                        {'\u2022'} {req}
-                      </ThemedText>
-                    ))}
-                  </View>
+                  <View style={styles.requirmentbox}>
+                    <ThemedText
+                      style={styles.requirmentpointstxt}
+                      variant="title"
+                    >
+                      Unlock requirement ({tier.points} pts):
+                    </ThemedText>
 
-                  <ThemedText>Reward: {tier.reward}</ThemedText>
-                </View>
-              </View>
-            ))}
+                    <View style={styles.requirmentpointstxt2box}>
+                      {tier.requirements.map((req, index) => (
+                        <ThemedText
+                          key={index}
+                          style={styles.requirmentpointstxt2}
+                          variant="body"
+                        >
+                          {'\u2022'} {req}
+                        </ThemedText>
+                      ))}
+                    </View>
+
+                    <ThemedText>Reward: {tier.reward}</ThemedText>
+                  </View>
+                </Pressable>
+              );
+            })}
           </ScrollView>
         )}
       </View>

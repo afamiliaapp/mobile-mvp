@@ -4,15 +4,37 @@ import {
   TextInput,
   View,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
-import React from 'react';
+import React, { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackButton from '../components/BackButton';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import PasswordInput from '../components/PasswordInput';
+import * as authService from '../services/authService';
 
 export default function ForgotPassword2() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const email = route.params?.email || '';
+  const [newPassword, setNewPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleReset = async () => {
+    if (!newPassword || newPassword.length < 6) {
+      Alert.alert('Invalid Password', 'Password must be at least 6 characters.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await authService.resetPassword(email, newPassword);
+      navigation.navigate('SuccessScreen2');
+    } catch (err: any) {
+      Alert.alert('Reset Failed', err?.message || 'Unable to reset password');
+    } finally {
+      setSubmitting(false);
+    }
+  };
   return (
     <SafeAreaView>
       <View style={styles.container}>
@@ -24,21 +46,24 @@ export default function ForgotPassword2() {
         </View>
         <View style={styles.inputbox1}>
           {' '}
-          <PasswordInput />
+          <PasswordInput label="New Password" onChange={setNewPassword} />
         </View>
 
         <View style={styles.backbtn}>
           <TouchableOpacity
-            onPress={() => Navigation.navigate('')}
+            onPress={handleReset}
+            disabled={submitting}
             style={styles.backbtnTouchable}
           >
-            <Text style={styles.backbtntext}>Continue</Text>
+            <Text style={styles.backbtntext}>
+              {submitting ? 'Updating...' : 'Continue'}
+            </Text>
           </TouchableOpacity>
         </View>
 
         <View style={styles.signinbox}>
           <Text style={styles.signintxt}>Remember Password?</Text>{' '}
-          <TouchableOpacity onPress={() => Navigation.navigate('Signin')}>
+          <TouchableOpacity onPress={() => navigation.navigate('Signin')}>
             <Text style={styles.signintxt2}>Sign In</Text>
           </TouchableOpacity>
         </View>

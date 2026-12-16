@@ -117,7 +117,7 @@ function SwipeableEventRow({ event, onView, onDeleteRequest }) {
 
 // ─── Main Calendar screen ──────────────────────────────────────────────────────
 export default function Calendar() {
-  const { events, setEvents } = useEvents();
+  const { events, setEvents, createEventItem, updateEventItem, deleteEventItem } = useEvents();
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(null);
@@ -185,7 +185,9 @@ export default function Calendar() {
   };
 
   const confirmDelete = () => {
-    setEvents(events.filter(e => e !== deleteTarget));
+    if (deleteTarget) {
+      deleteEventItem(deleteTarget);
+    }
     setDeleteTarget(null);
     setDeleteModalVisible(false);
     setViewModalVisible(false);
@@ -252,18 +254,19 @@ export default function Calendar() {
 
   const saveEvent = () => {
     const formattedDate = formatDateLabel(date);
+    const isoDate = date.toISOString().split('T')[0];
     const formattedStartTime = startTime.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
     });
-    const newEvent = {
+    createEventItem({
       name,
       description,
-      date: formattedDate,
+      isoDate,
+      displayDate: formattedDate,
       time: formattedStartTime,
-      category,
-    };
-    setEvents([...events, newEvent]);
+      category: category || 'General',
+    });
     setName('');
     setDescription('');
     setCategory('');
@@ -274,10 +277,9 @@ export default function Calendar() {
   };
 
   const updateEvent = () => {
-    const updatedEvents = events.map(e =>
-      e === selectedEvent ? { ...e, name, description, category } : e,
-    );
-    setEvents(updatedEvents);
+    if (selectedEvent) {
+      updateEventItem(selectedEvent, { name, description, category });
+    }
     setEditModalVisible(false);
     setViewModalVisible(false);
   };

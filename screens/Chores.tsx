@@ -154,6 +154,7 @@ const Chores = ({ route, navigation }: any) => {
       dueTime: dueTime ? formatTime(dueTime) : '--:--',
       status: 'open',
       overdue: isOverdue,
+      isoDueDate: dueDate ? dueDate.toISOString().split('T')[0] : null,
     };
 
     // ✅ Fix: update if editing, add if new

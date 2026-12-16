@@ -18,6 +18,8 @@ import ThemedText from '../components/ThemedText';
 import Icon from 'react-native-vector-icons/Ionicons';
 import EmojiSelector from 'react-native-emoji-selector';
 import { launchImageLibrary } from 'react-native-image-picker';
+import * as featuresService from '../services/featuresService';
+import { resolveMediaUrl } from '../services/config';
 
 const { height } = Dimensions.get('window');
 const MESSAGE_BOX_HEIGHT = 100;
@@ -25,12 +27,28 @@ const EMOJI_HEIGHT = 250;
 
 const SupportChat = () => {
   const [message, setMessage] = useState('');
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState<any[]>([]);
   const [showEmoji, setShowEmoji] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const flatListRef = useRef(null);
   const emojiAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    featuresService
+      .getSupportMessages()
+      .then(list => {
+        setMessages(
+          list.map((m: any) => ({
+            id: String(m.id),
+            text: m.content,
+            image: resolveMediaUrl(m.media_url),
+            sender: m.sender_type === 'user' ? 'user' : 'support',
+          })),
+        );
+      })
+      .catch(err => console.error('Failed to load support messages', err));
+  }, []);
 
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', e => {
@@ -69,11 +87,13 @@ const SupportChat = () => {
     }).start(() => setShowEmoji(false));
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!message.trim()) return;
+    const text = message.trim();
+    const tempId = Date.now().toString();
     const newMessage = {
-      id: Date.now().toString(),
-      text: message,
+      id: tempId,
+      text,
       image: null,
       sender: 'user',
     };
@@ -81,6 +101,15 @@ const SupportChat = () => {
     setMessage('');
     hideEmojiPanel();
     setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+
+    try {
+      const saved = await featuresService.sendSupportMessage({ content: text });
+      setMessages(prev =>
+        prev.map(m => (m.id === tempId ? { ...m, id: String(saved.id) } : m)),
+      );
+    } catch (err) {
+      console.error('Failed to send support message', err);
+    }
   };
 
   const pickImage = () => {

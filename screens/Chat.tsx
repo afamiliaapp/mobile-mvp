@@ -9,8 +9,7 @@ import {
   ScrollView,
   Dimensions,
 } from 'react-native';
-import React, { useState, useEffect } from 'react'; // Added useEffect
-import AsyncStorage from '@react-native-async-storage/async-storage'; // Added this
+import React, { useState, useEffect } from 'react';
 import AppContainer from '../components/AppContainer';
 import ChatBar from '../components/ChatBar';
 import ThemedText from '../components/ThemedText';
@@ -18,75 +17,82 @@ import Icon from 'react-native-vector-icons/FontAwesome';
 import Search from '../components/Search';
 import ChatRoom from '../components/ChatRoom';
 import NewGroup from '../components/NewGroup';
+import * as featuresService from '../services/featuresService';
 
 const { height } = Dimensions.get('window');
-const STORAGE_KEY = '@chat_messages';
+
+const mapChannelToChat = (ch: any) => ({
+  id: ch.id,
+  name: ch.name,
+  group: !ch.is_direct,
+  text: ch.last_message?.content || 'No messages yet',
+  time: ch.last_message?.created_at
+    ? new Date(ch.last_message.created_at).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '',
+  unread: (ch.unread_count || 0) > 0,
+  unreadCount: ch.unread_count || 0,
+});
 
 export default function Chat() {
   const [activeTab, setActiveTab] = useState('all');
   const [chatModalVisible, setChatModalVisible] = useState(false);
-  const [activeChat, setActiveChat] = useState(null);
+  const [activeChat, setActiveChat] = useState<any>(null);
   const [selectedMember, setSelectedMember] = useState('');
 
   // 1. Initialize as empty array
-  const [chatMessages, setChatMessages] = useState([]);
+  const [chatMessages, setChatMessages] = useState<any[]>([]);
 
-  // 2. Load data on Mount - No default data anymore
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const jsonValue = await AsyncStorage.getItem(STORAGE_KEY);
-        if (jsonValue !== null) {
-          setChatMessages(JSON.parse(jsonValue));
-        }
-        // If null, we do nothing; chatMessages stays as []
-      } catch (e) {
-        console.error('Failed to load chats', e);
-      }
-    };
-    loadData();
-  }, []);
-
-  // 3. Persist logic
-  const persistChats = async newList => {
+  const loadChannels = async () => {
     try {
-      setChatMessages(newList);
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(newList));
+      const channels = await featuresService.getChatChannels();
+      setChatMessages(channels.map(mapChannelToChat));
     } catch (e) {
-      console.error('Failed to save chats', e);
+      console.error('Failed to load chats', e);
     }
   };
 
-  const handleCreateGroup = groupData => {
-    const newGroup = {
-      ...groupData,
-      id: Date.now().toString(),
-      group: true,
-      text: 'Group created',
-      time: new Date().toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    };
-    persistChats([newGroup, ...chatMessages]);
-    setChatModalVisible(false);
-    setActiveChat(newGroup);
+  // 2. Load data on Mount
+  useEffect(() => {
+    loadChannels();
+  }, []);
+
+  const handleCreateGroup = async groupData => {
+    try {
+      const created = await featuresService.createChatChannel({
+        name: groupData.name,
+        member_ids: (groupData.members || [])
+          .map((m: any) => Number(m.id))
+          .filter((n: number) => !isNaN(n)),
+        is_direct: false,
+      });
+      const mapped = mapChannelToChat(created);
+      setChatMessages(prev => [mapped, ...prev]);
+      setChatModalVisible(false);
+      setActiveChat(mapped);
+    } catch (e) {
+      console.error('Failed to create group channel', e);
+    }
   };
 
-  const startNewChat = () => {
+  const startNewChat = async () => {
     if (!selectedMember) return;
-    const newChat = {
-      id: Date.now().toString(),
-      name: selectedMember,
-      text: `Chat started with ${selectedMember}`,
-      time: 'Just now',
-      unread: false,
-      group: false,
-    };
-    persistChats([newChat, ...chatMessages]);
-    setChatModalVisible(false);
-    setActiveChat(newChat);
-    setSelectedMember('');
+    try {
+      const created = await featuresService.createChatChannel({
+        name: selectedMember,
+        member_ids: [],
+        is_direct: true,
+      });
+      const mapped = mapChannelToChat(created);
+      setChatMessages(prev => [mapped, ...prev]);
+      setChatModalVisible(false);
+      setActiveChat(mapped);
+      setSelectedMember('');
+    } catch (e) {
+      console.error('Failed to start direct chat', e);
+    }
   };
 
   const filteredMessages = chatMessages.filter(msg => {

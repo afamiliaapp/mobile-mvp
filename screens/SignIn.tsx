@@ -5,15 +5,40 @@ import {
   TextInput,
   TouchableOpacity,
   Image,
+  Alert,
 } from 'react-native';
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
+import { AuthContext } from '../App';
 
 export default function Signin({ onSignIn }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
+  const auth = useContext(AuthContext);
+
+  const handleSignIn = async () => {
+    if (!email.trim() || !password) {
+      Alert.alert('Missing Details', 'Please enter both email and password.');
+      return;
+    }
+    setLoading(true);
+    try {
+      if (auth?.login) {
+        await auth.login(email.trim(), password);
+      } else if (onSignIn) {
+        onSignIn();
+      }
+    } catch (err: any) {
+      Alert.alert('Sign In Failed', err?.message || 'Invalid credentials');
+    } finally {
+      setLoading(false);
+    }
+  };
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
@@ -33,6 +58,10 @@ export default function Signin({ onSignIn }) {
                 <Text style={styles.inputtext}>Email</Text>
                 <TextInput
                   placeholder="Enter Email"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
                   style={{
                     height: 60,
                     borderWidth: 1,
@@ -49,6 +78,8 @@ export default function Signin({ onSignIn }) {
                 <View style={styles.input2form}>
                   <TextInput
                     placeholder="Enter Password"
+                    value={password}
+                    onChangeText={setPassword}
                     secureTextEntry={!showPassword}
                     style={styles.input2password}
                   />
@@ -75,8 +106,14 @@ export default function Signin({ onSignIn }) {
             </View>
 
             <View style={styles.SignInButtonbox}>
-              <TouchableOpacity style={styles.SignInButton} onPress={onSignIn}>
-                <Text style={styles.SignInButtonText}>Sign In</Text>
+              <TouchableOpacity
+                style={styles.SignInButton}
+                onPress={handleSignIn}
+                disabled={loading}
+              >
+                <Text style={styles.SignInButtonText}>
+                  {loading ? 'Signing In...' : 'Sign In'}
+                </Text>
               </TouchableOpacity>
 
               <View style={styles.border}>
