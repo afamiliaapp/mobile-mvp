@@ -20,7 +20,7 @@ import * as authService from '../services/authService';
 export default function SignupTwo() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const userId = route.params?.userId;
+  const signupToken = route.params?.signupToken;
   const email = route.params?.email || '';
 
   const [selectedNumber, setSelectedNumber] = useState('');
@@ -38,9 +38,9 @@ export default function SignupTwo() {
     }
     setSubmitting(true);
     try {
-      if (userId) {
+      if (signupToken) {
         await authService.signupFamily({
-          user_id: userId,
+          signup_token: signupToken,
           family_size: Number(selectedNumber) || 1,
           role_in_family: roleInFamily || 'manager',
           family_space_name: familySpaceName.trim(),

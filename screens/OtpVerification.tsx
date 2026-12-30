@@ -4,37 +4,42 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as authService from '../services/authService';
 
+const OTP_LENGTH = 6;
+
 export default function OtpVerification() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const email = route.params?.email || '';
   const isResetFlow = !!route.params?.isResetFlow;
 
-  const [digits, setDigits] = useState(['', '', '', '']);
+  const [digits, setDigits] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [submitting, setSubmitting] = useState(false);
-  const inputRefs = [useRef<TextInput>(null), useRef<TextInput>(null), useRef<TextInput>(null), useRef<TextInput>(null)];
+  const inputRefs = useRef<(TextInput | null)[]>([]);
 
   const handleDigitChange = (index: number, value: string) => {
     const clean = value.replace(/[^0-9]/g, '').slice(-1);
     const next = [...digits];
     next[index] = clean;
     setDigits(next);
-    if (clean && index < 3) {
-      inputRefs[index + 1].current?.focus();
+    if (clean && index < OTP_LENGTH - 1) {
+      inputRefs.current[index + 1]?.focus();
     }
   };
 
   const handleVerify = async () => {
     const code = digits.join('');
-    if (code.length < 4) {
-      Alert.alert('Invalid Code', 'Please enter the 4-digit OTP code.');
+    if (code.length < OTP_LENGTH) {
+      Alert.alert('Invalid Code', `Please enter the ${OTP_LENGTH}-digit OTP code.`);
       return;
     }
     setSubmitting(true);
     try {
       if (isResetFlow) {
-        await authService.verifyResetOtp(email, code);
-        navigation.navigate('ForgotPassword2', { email });
+        const res = await authService.verifyResetOtp(email, code);
+        navigation.navigate('ForgotPassword2', {
+          email,
+          resetToken: res.reset_token,
+        });
       } else {
         await authService.verifyOtp(email, code);
         navigation.navigate('SuccessScreen');
@@ -51,6 +56,8 @@ export default function OtpVerification() {
     try {
       if (isResetFlow) {
         await authService.forgotPassword(email);
+      } else {
+        await authService.resendOtp(email);
       }
       Alert.alert('OTP Sent', 'Please check your email for a new code.');
     } catch (err: any) {
@@ -76,7 +83,9 @@ export default function OtpVerification() {
             {digits.map((digit, index) => (
               <TextInput
                 key={index}
-                ref={inputRefs[index]}
+                ref={el => {
+                  inputRefs.current[index] = el;
+                }}
                 style={[styles.otpPin, { textAlign: 'center', fontSize: 18 }]}
                 keyboardType="number-pad"
                 maxLength={1}
@@ -158,7 +167,7 @@ const styles = StyleSheet.create({
 
   otpPin: {
     height: 48,
-    width: 53,
+    width: 46,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#EDF1F3',

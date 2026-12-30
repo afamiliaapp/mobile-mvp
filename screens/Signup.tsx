@@ -127,7 +127,7 @@ const Signup = () => {
         password,
       });
       navigation.navigate('SignupTwo', {
-        userId: res.user_id,
+        signupToken: res.signup_token,
         email: email.trim(),
       });
     } catch (err: any) {

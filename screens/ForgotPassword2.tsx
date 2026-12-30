@@ -17,6 +17,7 @@ export default function ForgotPassword2() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const email = route.params?.email || '';
+  const resetToken = route.params?.resetToken || '';
   const [newPassword, setNewPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -27,7 +28,7 @@ export default function ForgotPassword2() {
     }
     setSubmitting(true);
     try {
-      await authService.resetPassword(email, newPassword);
+      await authService.resetPassword(email, resetToken, newPassword);
       navigation.navigate('SuccessScreen2');
     } catch (err: any) {
       Alert.alert('Reset Failed', err?.message || 'Unable to reset password');

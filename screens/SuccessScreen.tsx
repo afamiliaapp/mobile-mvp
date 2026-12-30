@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 
 export default function SuccessScreen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   return (
     <SafeAreaView>
       <View style={styles.container}>
@@ -38,7 +38,7 @@ export default function SuccessScreen() {
             <Text style={styles.successtext1}>Your family space is ready</Text>
             <View style={styles.backbtn}>
               <TouchableOpacity
-                onPress={() => Navigation.navigate('Signin')}
+                onPress={() => navigation.navigate('Signin')}
                 style={styles.backbtnTouchable}
               >
                 <Text style={styles.backbtntext}>Back to Login</Text>
