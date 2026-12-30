@@ -33,7 +33,7 @@ export interface SignUpPayload {
 }
 
 export interface FamilySignupPayload {
-  user_id: number;
+  signup_token: string;
   family_size: number;
   role_in_family: string;
   family_space_name: string;
@@ -55,7 +55,7 @@ export async function logout(): Promise<void> {
 }
 
 export async function signup(payload: SignUpPayload) {
-  return apiRequest<{ message: string; user_id: number; otp_debug?: string }>(
+  return apiRequest<{ message: string; user_id: number; signup_token: string }>(
     '/auth/signup',
     {
       method: 'POST',
@@ -85,8 +85,16 @@ export async function verifyOtp(email: string, otp: string) {
   });
 }
 
+export async function resendOtp(email: string) {
+  return apiRequest<{ message: string }>('/auth/resend-otp', {
+    method: 'POST',
+    body: { email },
+    skipAuth: true,
+  });
+}
+
 export async function forgotPassword(email: string) {
-  return apiRequest<{ message: string; email: string; otp_debug?: string | null }>(
+  return apiRequest<{ message: string; email: string }>(
     '/auth/forgot-password',
     {
       method: 'POST',
@@ -97,17 +105,21 @@ export async function forgotPassword(email: string) {
 }
 
 export async function verifyResetOtp(email: string, otp: string) {
-  return apiRequest<{ message: string }>('/auth/verify-reset-otp', {
+  return apiRequest<{ message: string; reset_token: string }>('/auth/verify-reset-otp', {
     method: 'POST',
     body: { email, otp },
     skipAuth: true,
   });
 }
 
-export async function resetPassword(email: string, new_password: string) {
+export async function resetPassword(
+  email: string,
+  reset_token: string,
+  new_password: string,
+) {
   return apiRequest<{ message: string }>('/auth/reset-password', {
     method: 'POST',
-    body: { email, new_password },
+    body: { email, reset_token, new_password },
     skipAuth: true,
   });
 }
