@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { AuthContext } from '../App';
+import * as authService from '../services/authService';
 
 export default function Signin({ onSignIn }) {
   const [email, setEmail] = useState('');
@@ -34,6 +35,14 @@ export default function Signin({ onSignIn }) {
         onSignIn();
       }
     } catch (err: any) {
+      // Right password, but the email was never verified: send a new code.
+      if (err?.status === 403) {
+        const address = email.trim();
+        authService.resendOtp(address).catch(() => {});
+        Alert.alert('Verify Your Email', 'Enter the code we sent to your email.');
+        navigation.navigate('OtpVerification', { email: address });
+        return;
+      }
       Alert.alert('Sign In Failed', err?.message || 'Invalid credentials');
     } finally {
       setLoading(false);
