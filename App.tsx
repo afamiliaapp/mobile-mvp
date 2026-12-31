@@ -136,6 +136,7 @@ const AppNavigator = () => {
   return (
     <NavigationContainer theme={isDark ? DarkNavTheme : LightNavTheme}>
       <RootStack.Navigator
+        id={undefined}
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.background },
