@@ -15,10 +15,12 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import BackButton from './BackButton';
+import { fromIsoDate, fromServerTime, toIsoDate } from '../utils/dates';
 import ThemedText from './ThemedText';
 import { ThemeContext } from '../context/ThemeContext';
 import AppContainer from './AppContainer';
 import * as familyService from '../services/familyService';
+import { memberName, useFamily } from '../context/FamilyContext';
 import { resolveMediaUrl } from '../services/config';
 
 export default function MemberList() {
@@ -43,33 +45,23 @@ export default function MemberList() {
     const userAvatar = resolveMediaUrl(m.user?.avatar_url);
     return {
       id: m.id,
-      name:
-        m.display_name ||
-        m.user?.name ||
-        `${m.user?.firstname || ''} ${m.user?.surname || ''}`.trim() ||
-        m.user?.email ||
-        'Member',
+      name: memberName(m),
       role: m.role,
-      addedAt: m.joined_at ? new Date(m.joined_at).toLocaleDateString() : '',
+      addedAt: m.joined_at ? fromServerTime(m.joined_at).toLocaleDateString() : '',
       avatar: userAvatar ? { uri: userAvatar } : require('../assets/avata.png'),
       email: m.user?.email || '',
-      birthdate: m.birthdate ? new Date(m.birthdate) : null,
+      birthdate: fromIsoDate(m.birthdate),
       passport: m.passport ? { uri: m.passport, name: m.passport } : null,
     };
   };
 
-  const loadMembers = async () => {
-    try {
-      const list = await familyService.getMembers();
-      setMembers(list.map(mapBackendMember));
-    } catch (err) {
-      console.error('Failed to load family members', err);
-    }
-  };
+  const { members: familyMembers, refreshFamily: loadMembers } = useFamily();
+  const members = familyMembers.map(mapBackendMember);
 
+  // Someone may have joined since the app was opened.
   useEffect(() => {
     loadMembers();
-  }, []);
+  }, [loadMembers]);
 
   const openShareLinkModal = async () => {
     setShowModal(false);
@@ -115,6 +107,8 @@ export default function MemberList() {
         type: 'email',
         value: email.trim(),
         role,
+        display_name: name.trim(),
+        birthdate: birthdate ? toIsoDate(birthdate) : undefined,
       });
       await loadMembers();
 
@@ -125,7 +119,10 @@ export default function MemberList() {
       setPassport(null);
       setShowRoleDropdown(false);
       setShowModal(false);
-      Alert.alert('Invite Sent', `Invitation sent to ${email.trim()}`);
+      Alert.alert(
+        'Invite Sent',
+        `${email.trim()} will see it when they next sign in to Afamilia with this email.`,
+      );
     } catch (err: any) {
       Alert.alert('Invite Failed', err?.message || 'Unable to invite member');
     }
@@ -141,7 +138,7 @@ export default function MemberList() {
       await familyService.updateMember(editingMemberId, {
         role,
         display_name: name.trim(),
-        birthdate: birthdate ? birthdate.toISOString().split('T')[0] : undefined,
+        birthdate: birthdate ? toIsoDate(birthdate) : undefined,
         passport: passport?.name || undefined,
       });
       await loadMembers();
@@ -161,8 +158,6 @@ export default function MemberList() {
 
   const [role, setRole] = useState('');
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
-
-  const [members, setMembers] = useState<any[]>([]);
 
   const roles = [
     'Father',
@@ -602,7 +597,7 @@ export default function MemberList() {
                   Are you sure you wish to delete this member
                 </Text>
                 <Text style={styles.modalDeletetext}>
-                  This will revoke [Name]’s access to your family space. They
+                  This will revoke {selectedMember?.name}’s access to your family space. They
                   won’t see your calendar, chats, or memories anymore.
                 </Text>
 
@@ -648,9 +643,7 @@ export default function MemberList() {
                     if (!selectedMember) return;
                     try {
                       await familyService.deleteMember(selectedMember.id);
-                      setMembers(prev =>
-                        prev.filter(m => m.id !== selectedMember.id),
-                      );
+                      await loadMembers();
                       setAccepted(false);
                       setShowModalDelete(false);
                       setSelectedMember(null);

@@ -17,6 +17,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import PasswordInput from '../components/PasswordInput';
 import { useNavigation } from '@react-navigation/native';
 import BackButton from '../components/BackButton';
+import { toIsoDate } from '../utils/dates';
 import * as authService from '../services/authService';
 
 // Example country list (expand as needed)
@@ -32,43 +33,43 @@ const languages = [
     code: 'en',
     country: 'United States',
     label: 'English',
-    flag: 'https://flagsapi.com/US/flat/64.png',
+    flag: require('../assets/flags/US.png'),
   },
   {
     code: 'fr',
     country: 'France',
     label: 'French',
-    flag: 'https://flagsapi.com/FR/flat/64.png',
+    flag: require('../assets/flags/FR.png'),
   },
   {
     code: 'es',
     country: 'Spain',
     label: 'Spanish',
-    flag: 'https://flagsapi.com/ES/flat/64.png',
+    flag: require('../assets/flags/ES.png'),
   },
   {
     code: 'it',
     country: 'Italy',
     label: 'Italian',
-    flag: 'https://flagsapi.com/IT/flat/64.png',
+    flag: require('../assets/flags/IT.png'),
   },
   {
     code: 'cn',
     country: 'China',
     label: 'Chinese',
-    flag: 'https://flagsapi.com/CN/flat/64.png',
+    flag: require('../assets/flags/CN.png'),
   },
   {
     code: 'de',
     country: 'Germany',
     label: 'German',
-    flag: 'https://flagsapi.com/DE/flat/64.png',
+    flag: require('../assets/flags/DE.png'),
   },
   {
     code: 'ru',
     country: 'Russia',
     label: 'Russian',
-    flag: 'https://flagsapi.com/RU/flat/64.png',
+    flag: require('../assets/flags/RU.png'),
   },
 ];
 
@@ -104,7 +105,7 @@ const Signup = () => {
         d.getFullYear();
 
       setDate(formatted);
-      setIsoBirthDate(d.toISOString().split('T')[0]);
+      setIsoBirthDate(toIsoDate(d));
     }
   };
 
@@ -138,7 +139,7 @@ const Signup = () => {
   };
 
   return (
-    <SafeAreaView showsVerticalScrollIndicator={false}>
+    <SafeAreaView>
       <ScrollView>
         <View style={styles.container}>
           <View style={styles.titlebox}>
@@ -310,7 +311,7 @@ const Signup = () => {
                           }}
                         >
                           <Image
-                            source={{ uri: item.flag }}
+                            source={item.flag}
                             style={styles.flag2}
                           />
                           <Text style={styles.langText}>{item.label}</Text>

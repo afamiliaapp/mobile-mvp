@@ -22,7 +22,7 @@ const FamilyGroupInfo = ({
   groupImage,
   setGroupImage,
   onClose,
-}) => {
+}: any) => {
   // ✅ members state lives INSIDE the component
   const [members, setMembers] = useState(
     Array.from({ length: 6 }, (_, index) => ({
@@ -35,9 +35,7 @@ const FamilyGroupInfo = ({
         'Amaka Obi',
         'Tunde Bello',
       ][index],
-      avatar: `https://randomuser.me/api/portraits/${
-        index % 2 === 0 ? 'women' : 'men'
-      }/${index + 40}.jpg`,
+      avatar: null,
     })),
   );
 
@@ -52,7 +50,14 @@ const FamilyGroupInfo = ({
 
   const renderMember = ({ item }) => (
     <View style={styles.memberRow}>
-      <Image source={{ uri: item.avatar }} style={styles.avatar} />
+      <Image
+        source={
+          item.avatar
+            ? { uri: item.avatar }
+            : require('../assets/avata.png')
+        }
+        style={styles.avatar}
+      />
       <Text style={styles.memberName}>{item.name}</Text>
       <TouchableOpacity style={styles.deleteButton}>
         <Icon name="trash-2" size={20} color="#FF3B30" />
@@ -65,7 +70,7 @@ const FamilyGroupInfo = ({
       <StatusBar barStyle="dark-content" />
 
       <View style={styles.topNav}>
-        <TouchableOpacity onPress={onClose} style={styles.backBtn}>
+        <TouchableOpacity onPress={onClose}>
           <Icon name="chevron-left" size={28} color="#2C247A" />
         </TouchableOpacity>
       </View>

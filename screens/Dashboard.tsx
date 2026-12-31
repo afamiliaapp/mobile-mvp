@@ -7,14 +7,24 @@ import ThemedText from '../components/ThemedText';
 import { useMeals } from '../context/MealContext';
 import { useChores } from '../context/ChoreContext';
 import { useBudgets } from '../context/BudgetContext';
+import { useFamily } from '../context/FamilyContext';
+import { useNavigation } from '@react-navigation/native';
+import { toIsoDate, WEEKDAYS } from '../utils/dates';
 
 export default function Dashboard() {
-  const { meals } = useMeals();
-  const doneMeals = meals.filter(m => m.selected).length;
-  const totalMeals = meals.length;
-  const { chores } = useChores();
-  const doneChores = chores.filter(c => c.status === 'closed').length;
-  const totalChores = chores.length;
+  const navigation = useNavigation<any>();
+  const { members } = useFamily();
+  const now = new Date();
+  const todaysMeals = useMeals().meals.filter(
+    m => m.day === WEEKDAYS[now.getDay()],
+  );
+  const doneMeals = todaysMeals.filter(m => m.selected).length;
+  const totalMeals = todaysMeals.length;
+  const todaysChores = useChores().chores.filter(
+    c => c.isoDueDate === toIsoDate(now),
+  );
+  const doneChores = todaysChores.filter(c => c.status === 'closed').length;
+  const totalChores = todaysChores.length;
   const { budgets } = useBudgets();
   const totalBudgets = budgets.length;
 
@@ -25,22 +35,32 @@ export default function Dashboard() {
 
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.statbox}>
-            <Text variant="title" style={styles.statlabel}>
+            <Text style={styles.statlabel}>
               Statistics
             </Text>
             {/**FIRST ROW */}
             <View style={styles.activitybox}>
               <View style={styles.activitybox2}>
                 <Text style={styles.activitytext1}>Members</Text>
-                <Text style={styles.activitytext2}>4</Text>
-                <ThemedText style={styles.activitytext3}>View</ThemedText>
+                <Text style={styles.activitytext2}>{members.length}</Text>
+                <ThemedText
+                  style={styles.activitytext3}
+                  onPress={() => navigation.navigate('Family')}
+                >
+                  View
+                </ThemedText>
               </View>
               <View style={styles.activitybox2}>
                 <Text style={styles.activitytext1}>Today’s chores</Text>
                 <Text style={styles.activitytext2}>
                   {doneChores}/{totalChores}
                 </Text>
-                <Text style={styles.activitytext3}>View</Text>
+                <Text
+                  style={styles.activitytext3}
+                  onPress={() => navigation.navigate('Chores')}
+                >
+                  View
+                </Text>
               </View>
             </View>
 
@@ -49,14 +69,24 @@ export default function Dashboard() {
               <View style={styles.activitybox2}>
                 <Text style={styles.activitytext1}>Budget</Text>
                 <Text style={styles.activitytext2}>{totalBudgets}</Text>
-                <Text style={styles.activitytext3}>View</Text>
+                <Text
+                  style={styles.activitytext3}
+                  onPress={() => navigation.navigate('Expenses')}
+                >
+                  View
+                </Text>
               </View>
               <View style={styles.activitybox2}>
                 <Text style={styles.activitytext1}>Today’s meals</Text>
                 <Text style={styles.activitytext2}>
                   {doneMeals}/{totalMeals}
                 </Text>
-                <Text style={styles.activitytext3}>View</Text>
+                <Text
+                  style={styles.activitytext3}
+                  onPress={() => navigation.navigate('Meal')}
+                >
+                  View
+                </Text>
               </View>
             </View>
           </View>

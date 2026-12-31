@@ -18,6 +18,7 @@ import { Calendar as RNCalendar } from 'react-native-calendars';
 import ThemedText from '../components/ThemedText';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import BackButtonModal from '../components/BackButtonModal';
+import { toIsoDate } from '../utils/dates';
 import { useEvents } from '../context/Eventscontext';
 import BackButton from '../components/BackButton';
 
@@ -239,7 +240,7 @@ export default function Calendar() {
       Dec: 11,
     };
     const d = new Date(Number(parts[2]), monthMap[parts[1]], Number(parts[0]));
-    const key = d.toISOString().split('T')[0];
+    const key = toIsoDate(d);
     if (!acc[key]) acc[key] = { marked: true, dotColor: '#2C247A' };
     return acc;
   }, {});
@@ -254,7 +255,7 @@ export default function Calendar() {
 
   const saveEvent = () => {
     const formattedDate = formatDateLabel(date);
-    const isoDate = date.toISOString().split('T')[0];
+    const isoDate = toIsoDate(date);
     const formattedStartTime = startTime.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
@@ -265,6 +266,10 @@ export default function Calendar() {
       isoDate,
       displayDate: formattedDate,
       time: formattedStartTime,
+      endTime: endTime.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
       category: category || 'General',
     });
     setName('');
@@ -693,7 +698,9 @@ export default function Calendar() {
                     }}
                     variant="title"
                   >
-                    {selectedEvent.time}
+                    {[selectedEvent.time, selectedEvent.endTime]
+                      .filter(Boolean)
+                      .join(' - ')}
                   </ThemedText>
                 </View>
                 <View style={{ marginBottom: 20 }}>

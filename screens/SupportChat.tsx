@@ -19,6 +19,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import EmojiSelector from 'react-native-emoji-selector';
 import { launchImageLibrary } from 'react-native-image-picker';
 import * as featuresService from '../services/featuresService';
+import { showSaveError } from '../utils/showSaveError';
 import { resolveMediaUrl } from '../services/config';
 
 const { height } = Dimensions.get('window');
@@ -108,7 +109,9 @@ const SupportChat = () => {
         prev.map(m => (m.id === tempId ? { ...m, id: String(saved.id) } : m)),
       );
     } catch (err) {
-      console.error('Failed to send support message', err);
+      setMessages(prev => prev.filter(m => m.id !== tempId));
+      setMessage(current => current || text);
+      showSaveError('Message Not Sent', err);
     }
   };
 

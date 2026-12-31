@@ -26,7 +26,9 @@ import CallScreen from './CallScreen';
 import VideoCallScreen from './VideoCallScreen';
 import { AuthContext } from '../App';
 import * as featuresService from '../services/featuresService';
+import { showSaveError } from '../utils/showSaveError';
 import { resolveMediaUrl } from '../services/config';
+import { fromServerTime } from '../utils/dates';
 
 const { width, height } = Dimensions.get('window');
 
@@ -49,7 +51,7 @@ export default function ChatRoom({ member, onBack }) {
   const flatListRef = useRef(null);
 
   const formatTime = (iso?: string) => {
-    const d = iso ? new Date(iso) : new Date();
+    const d = iso ? fromServerTime(iso) : new Date();
     return d.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
@@ -98,7 +100,7 @@ export default function ChatRoom({ member, onBack }) {
   };
 
   const handlePickImage = () => {
-    const options = { mediaType: 'photo', quality: 1 };
+    const options = { mediaType: 'photo', quality: 1 } as const;
     launchImageLibrary(options, async response => {
       if (response.didCancel || response.errorMessage) return;
       const source = response.assets[0];
@@ -121,7 +123,8 @@ export default function ChatRoom({ member, onBack }) {
             prev.map(m => (m.id === tempId ? mapBackendMessage(sent) : m)),
           );
         } catch (err) {
-          console.error('Failed to send photo message', err);
+          setMessages(prev => prev.filter(m => m.id !== tempId));
+          showSaveError('Photo Not Sent', err);
         }
       }
     });
@@ -148,7 +151,9 @@ export default function ChatRoom({ member, onBack }) {
           prev.map(m => (m.id === tempId ? mapBackendMessage(sent) : m)),
         );
       } catch (err) {
-        console.error('Failed to send message', err);
+        setMessages(prev => prev.filter(m => m.id !== tempId));
+        setInputText(current => current || text);
+        showSaveError('Message Not Sent', err);
       }
     }
   };

@@ -12,6 +12,8 @@ import Icon from 'react-native-vector-icons/Feather';
 import AppContainer from '../components/AppContainer';
 import ThemedText from '../components/ThemedText';
 import * as featuresService from '../services/featuresService';
+import { showSaveError } from '../utils/showSaveError';
+import { fromServerTime } from '../utils/dates';
 
 export default function Notificationpage() {
   const [showMore, setShowMore] = useState(false);
@@ -26,7 +28,7 @@ export default function Notificationpage() {
           title: item.title,
           subtitle: item.subtitle || '',
           date: item.created_at
-            ? new Date(item.created_at).toLocaleString()
+            ? fromServerTime(item.created_at).toLocaleString()
             : '',
           is_read: item.is_read,
         }));
@@ -42,7 +44,10 @@ export default function Notificationpage() {
     try {
       await featuresService.markNotificationRead(id);
     } catch (err) {
-      console.error('Failed to mark notification read', err);
+      setNotifications(prev =>
+        prev.map(n => (n.id === id ? { ...n, is_read: false } : n)),
+      );
+      showSaveError('Notification Not Updated', err);
     }
   };
 

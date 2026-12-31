@@ -209,10 +209,7 @@ export default function Legal() {
             ]}
           >
             <ThemedText
-              style={[
-                styles.toggleText,
-                activeTab === 'terms' && styles.activeText,
-              ]}
+              style={activeTab === 'terms' && styles.activeText}
             >
               Terms & Conditions
             </ThemedText>
@@ -226,10 +223,7 @@ export default function Legal() {
             ]}
           >
             <ThemedText
-              style={[
-                styles.toggleText,
-                activeTab === 'privacy' && styles.activeText,
-              ]}
+              style={activeTab === 'privacy' && styles.activeText}
             >
               Privacy Policy
             </ThemedText>

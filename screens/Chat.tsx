@@ -18,6 +18,9 @@ import Search from '../components/Search';
 import ChatRoom from '../components/ChatRoom';
 import NewGroup from '../components/NewGroup';
 import * as featuresService from '../services/featuresService';
+import { showSaveError } from '../utils/showSaveError';
+import { FamilyPerson, useFamily } from '../context/FamilyContext';
+import { fromServerTime } from '../utils/dates';
 
 const { height } = Dimensions.get('window');
 
@@ -27,7 +30,7 @@ const mapChannelToChat = (ch: any) => ({
   group: !ch.is_direct,
   text: ch.last_message?.content || 'No messages yet',
   time: ch.last_message?.created_at
-    ? new Date(ch.last_message.created_at).toLocaleTimeString([], {
+    ? fromServerTime(ch.last_message.created_at).toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
       })
@@ -40,7 +43,11 @@ export default function Chat() {
   const [activeTab, setActiveTab] = useState('all');
   const [chatModalVisible, setChatModalVisible] = useState(false);
   const [activeChat, setActiveChat] = useState<any>(null);
-  const [selectedMember, setSelectedMember] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMember, setSelectedMember] = useState<FamilyPerson | null>(
+    null,
+  );
+  const { others } = useFamily();
 
   // 1. Initialize as empty array
   const [chatMessages, setChatMessages] = useState<any[]>([]);
@@ -73,7 +80,7 @@ export default function Chat() {
       setChatModalVisible(false);
       setActiveChat(mapped);
     } catch (e) {
-      console.error('Failed to create group channel', e);
+      showSaveError('Group Not Created', e);
     }
   };
 
@@ -81,21 +88,25 @@ export default function Chat() {
     if (!selectedMember) return;
     try {
       const created = await featuresService.createChatChannel({
-        name: selectedMember,
-        member_ids: [],
+        name: selectedMember.name,
+        member_ids: [selectedMember.userId],
         is_direct: true,
       });
       const mapped = mapChannelToChat(created);
-      setChatMessages(prev => [mapped, ...prev]);
+      // The server returns the chat you already have with this person.
+      setChatMessages(prev => [mapped, ...prev.filter(c => c.id !== mapped.id)]);
       setChatModalVisible(false);
       setActiveChat(mapped);
-      setSelectedMember('');
+      setSelectedMember(null);
     } catch (e) {
-      console.error('Failed to start direct chat', e);
+      showSaveError('Chat Not Started', e);
     }
   };
 
   const filteredMessages = chatMessages.filter(msg => {
+    if (!msg.name.toLowerCase().includes(searchQuery.trim().toLowerCase())) {
+      return false;
+    }
     if (activeTab === 'unread') return msg.unread;
     if (activeTab === 'group') return msg.group;
     return true;
@@ -126,7 +137,7 @@ export default function Chat() {
             ))}
           </View>
 
-          <Search />
+          <Search value={searchQuery} onChange={setSearchQuery} />
 
           {/* LIST AREA */}
           <ScrollView
@@ -227,7 +238,7 @@ export default function Chat() {
               ]}
             >
               <Icon name="plus" size={12} color="#000" />
-              <Text style={styles.fabText}>New event</Text>
+              <Text style={styles.fabText}>New chat</Text>
             </Pressable>
           )}
         </View>
@@ -253,16 +264,16 @@ export default function Chat() {
                 <ThemedText style={styles.modalTitle}>
                   New Individual Chat
                 </ThemedText>
-                {['John', 'Sarah', 'David'].map(m => (
+                {others.map(m => (
                   <Pressable
-                    key={m}
+                    key={m.userId}
                     onPress={() => setSelectedMember(m)}
                     style={[
                       styles.memberItem,
-                      selectedMember === m && { backgroundColor: '#F0EEFF' },
+                      selectedMember?.userId === m.userId && { backgroundColor: '#F0EEFF' },
                     ]}
                   >
-                    <Text>{m}</Text>
+                    <Text>{m.name}</Text>
                   </Pressable>
                 ))}
                 <Pressable style={styles.chatButton} onPress={startNewChat}>

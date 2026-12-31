@@ -2,12 +2,13 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { AuthContext } from '../App';
 import * as domainService from '../services/domainService';
+import { showSaveError } from '../utils/showSaveError';
 
 export type Chore = {
   id: string;
   title: string;
   description: string;
-  assigneeCount: number;
+  assignees: { userId: number; name: string }[];
   dueDate: string;
   dueTime: string;
   status: 'open' | 'closed';
@@ -34,7 +35,10 @@ const mapBackendChore = (c: any): Chore => {
     id: String(c.id),
     title: c.title,
     description: c.description || '',
-    assigneeCount: c.assignee_id ? 1 : 0,
+    assignees: (c.assignees || []).map((u: any) => ({
+      userId: u.id,
+      name: u.name,
+    })),
     dueDate: formatDisplayDate(dueIso),
     dueTime: c.due_time || '--:--',
     status: c.status === 'closed' ? 'closed' : 'open',
@@ -76,44 +80,57 @@ export const ChoreProvider = ({ children }: { children: React.ReactNode }) => {
         due_date: newChore.isoDueDate ?? null,
         due_time: newChore.dueTime !== '--:--' ? newChore.dueTime : null,
         status: newChore.status,
+        assignee_ids: newChore.assignees.map(a => a.userId),
       });
       setChores(prev =>
         prev.map(c => (c.id === newChore.id ? mapBackendChore(created) : c)),
       );
     } catch (e) {
-      console.error('Failed to create chore', e);
+      setChores(prev => prev.filter(c => c.id !== newChore.id));
+      showSaveError('Chore Not Saved', e);
     }
   };
 
   const updateChore = async (updated: Chore) => {
+    const previous = chores.find(c => c.id === updated.id);
     setChores(prev => prev.map(c => (c.id === updated.id ? updated : c)));
     if (/^\d+$/.test(updated.id)) {
       try {
-        await domainService.updateChore(updated.id, {
+        const saved = await domainService.updateChore(updated.id, {
           title: updated.title,
           description: updated.description,
           due_date: updated.isoDueDate ?? undefined,
           due_time: updated.dueTime !== '--:--' ? updated.dueTime : undefined,
           status: updated.status,
+          assignee_ids: updated.assignees.map(a => a.userId),
         });
+        setChores(prev =>
+          prev.map(c => (c.id === updated.id ? mapBackendChore(saved) : c)),
+        );
       } catch (e) {
-        console.error('Failed to update chore', e);
+        if (previous) {
+          setChores(prev => prev.map(c => (c.id === updated.id ? previous : c)));
+        }
+        showSaveError('Chore Not Updated', e);
       }
     }
   };
 
   const deleteChore = async (id: string) => {
+    const previous = chores;
     setChores(prev => prev.filter(c => c.id !== id));
     if (/^\d+$/.test(id)) {
       try {
         await domainService.deleteChore(id);
       } catch (e) {
-        console.error('Failed to delete chore', e);
+        setChores(previous);
+        showSaveError('Chore Not Deleted', e);
       }
     }
   };
 
   const toggleStatus = async (id: string) => {
+    const previous = chores.find(c => c.id === id);
     setChores(prev =>
       prev.map(c =>
         c.id === id
@@ -128,7 +145,10 @@ export const ChoreProvider = ({ children }: { children: React.ReactNode }) => {
           prev.map(c => (c.id === id ? mapBackendChore(updated) : c)),
         );
       } catch (e) {
-        console.error('Failed to toggle chore', e);
+        if (previous) {
+          setChores(prev => prev.map(c => (c.id === id ? previous : c)));
+        }
+        showSaveError('Chore Not Updated', e);
       }
     }
   };

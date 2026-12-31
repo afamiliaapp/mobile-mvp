@@ -12,9 +12,11 @@ import {
   Platform,
   Alert,
 } from 'react-native';
+import { useFamily } from '../context/FamilyContext';
 import Icon from 'react-native-vector-icons/Feather';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { toIsoDate, fromIsoDate } from '../utils/dates';
 
 interface Props {
   isVisible: boolean;
@@ -36,16 +38,16 @@ const BUDGET_CATEGORIES = [
   'Miscellaneous',
 ];
 
-const MEMBERS = ['Dad', 'Mom', 'Brother', 'Sister'];
-
 const initialState = {
   name: '',
   description: '',
   category: '',
   amount: '',
   paidBy: '',
+  paidById: undefined as number | undefined,
   time: '',
   date: '',
+  isoDate: '',
   receipt: null as any,
 };
 
@@ -60,6 +62,7 @@ const AddExpenseModal = ({
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [formData, setFormData] = useState(initialState);
+  const { people, nameOf } = useFamily();
 
   // Sync form state when modal visibility or initialData changes
   useEffect(() => {
@@ -72,6 +75,7 @@ const AddExpenseModal = ({
           amount: initialData.amount?.toString() || '',
           // Ensure receipt is carried over from initialData
           receipt: initialData.receipt || null,
+          isoDate: initialData.isoDate || initialData.date || '',
         });
       } else {
         setFormData({
@@ -81,6 +85,7 @@ const AddExpenseModal = ({
             minute: '2-digit',
           }),
           date: new Date().toLocaleDateString(),
+          isoDate: toIsoDate(new Date()),
         });
       }
     }
@@ -122,7 +127,11 @@ const AddExpenseModal = ({
   const onDateChange = (event: any, selectedDate?: Date) => {
     setShowDatePicker(false);
     if (selectedDate)
-      setFormData({ ...formData, date: selectedDate.toLocaleDateString() });
+      setFormData({
+        ...formData,
+        date: selectedDate.toLocaleDateString(),
+        isoDate: toIsoDate(selectedDate),
+      });
   };
 
   const onTimeChange = (event: any, selectedTime?: Date) => {
@@ -233,7 +242,7 @@ const AddExpenseModal = ({
                   formData.paidBy ? { color: '#1C1C1E' } : null,
                 ]}
               >
-                {formData.paidBy || 'Select member'}
+                {nameOf(formData.paidById, formData.paidBy) || 'Select member'}
               </Text>
               <Icon
                 name={showMemberPicker ? 'chevron-up' : 'chevron-down'}
@@ -243,17 +252,21 @@ const AddExpenseModal = ({
             </TouchableOpacity>
             {showMemberPicker && (
               <View style={styles.dropdownList}>
-                {MEMBERS.map(member => (
+                {people.map(member => (
                   <TouchableOpacity
-                    key={member}
+                    key={member.userId}
                     style={styles.dropdownItem}
                     onPress={() => {
-                      setFormData({ ...formData, paidBy: member });
+                      setFormData({
+                        ...formData,
+                        paidBy: member.name,
+                        paidById: member.userId,
+                      });
                       setShowMemberPicker(false);
                     }}
                   >
-                    <Text style={styles.dropdownText}>{member}</Text>
-                    {formData.paidBy === member && (
+                    <Text style={styles.dropdownText}>{member.name}</Text>
+                    {formData.paidById === member.userId && (
                       <Icon name="check" size={16} color="#2C247A" />
                     )}
                   </TouchableOpacity>
@@ -288,7 +301,7 @@ const AddExpenseModal = ({
             </TouchableOpacity>
             {showDatePicker && (
               <DateTimePicker
-                value={new Date()}
+                value={fromIsoDate(formData.isoDate) || new Date()}
                 mode="date"
                 display="default"
                 onChange={onDateChange}

@@ -10,15 +10,20 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import AppContainer from '../components/AppContainer';
-import { useChores } from '../context/ChoreContext';
+import { Chore, useChores } from '../context/ChoreContext';
+import { useFamily } from '../context/FamilyContext';
 
 const ChoreDetails = ({ route, navigation }: any) => {
-  const { item } = route.params;
+  const { item }: { item: Chore } = route.params;
+  const { nameOf } = useFamily();
   const [isDeleteVisible, setIsDeleteVisible] = useState(false);
   const { deleteChore, toggleStatus } = useChores(); // Access delete function
 
   const detailFields = [
-    { label: 'Assigned to', value: `${item.assigneeCount} members` },
+    { label: 'Assigned to', value:
+        item.assignees.map(a => nameOf(a.userId, a.name)).join(', ') ||
+        '0 members',
+    },
     { label: 'Description', value: item.description || 'No description' },
     { label: 'Due time', value: item.dueTime },
     { label: 'Due date', value: item.dueDate },

@@ -13,6 +13,7 @@ import AppContainer from '../components/AppContainer';
 import BackButton from '../components/BackButton';
 import ThemedText from '../components/ThemedText';
 import * as featuresService from '../services/featuresService';
+import { fromServerTime } from '../utils/dates';
 
 const recentActivities = [
   {
@@ -142,7 +143,7 @@ export default function Rewards() {
         actRes.map((a: any) => ({
           id: a.id,
           title: a.description,
-          time: a.created_at ? new Date(a.created_at).toLocaleDateString() : '',
+          time: a.created_at ? fromServerTime(a.created_at).toLocaleDateString() : '',
           points: `${a.points >= 0 ? '+' : ''}${a.points} Points`,
         })),
       );

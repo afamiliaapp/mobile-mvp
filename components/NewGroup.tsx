@@ -9,15 +9,10 @@ import {
   FlatList,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-
-const USERS = [
-  { id: '1', name: 'Fred' },
-  { id: '2', name: 'John' },
-  { id: '3', name: 'Mary' },
-  { id: '4', name: 'Angela' },
-];
+import { useFamily } from '../context/FamilyContext';
 
 const NewGroup = ({ onCreate, onCancel }) => {
+  const { others } = useFamily();
   const [groupName, setGroupName] = useState('');
   const [members, setMembers] = useState([]);
   const [openDropdown, setOpenDropdown] = useState(false);
@@ -77,7 +72,7 @@ const NewGroup = ({ onCreate, onCancel }) => {
       {openDropdown && (
         <View style={styles.dropdownList}>
           <FlatList
-            data={USERS}
+            data={others.map(p => ({ id: String(p.userId), name: p.name }))}
             keyExtractor={item => item.id}
             renderItem={({ item }) => (
               <TouchableOpacity

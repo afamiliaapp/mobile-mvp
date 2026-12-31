@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../App';
 import * as domainService from '../services/domainService';
+import { showSaveError } from '../utils/showSaveError';
 
 export type Event = {
   id?: number | string;
@@ -9,6 +10,7 @@ export type Event = {
   date: string;
   rawDate?: string;
   time: string;
+  endTime?: string;
   category: string;
 };
 
@@ -22,6 +24,7 @@ type EventsContextType = {
     isoDate: string;
     displayDate: string;
     time: string;
+    endTime?: string;
     category: string;
   }) => Promise<void>;
   updateEventItem: (
@@ -48,6 +51,7 @@ const mapBackendEvent = (e: any): Event => ({
   date: formatIsoToDisplay(e.date),
   rawDate: e.date,
   time: e.time || '',
+  endTime: e.end_time || '',
   category: e.category,
 });
 
@@ -81,6 +85,7 @@ export function EventsProvider({ children }: { children: React.ReactNode }) {
     isoDate: string;
     displayDate: string;
     time: string;
+    endTime?: string;
     category: string;
   }) => {
     const tempId = `temp-${Date.now()}`;
@@ -91,6 +96,7 @@ export function EventsProvider({ children }: { children: React.ReactNode }) {
       date: payload.displayDate,
       rawDate: payload.isoDate,
       time: payload.time,
+      endTime: payload.endTime,
       category: payload.category,
     };
     setEvents(prev => [...prev, optimistic]);
@@ -100,13 +106,15 @@ export function EventsProvider({ children }: { children: React.ReactNode }) {
         description: payload.description,
         date: payload.isoDate,
         time: payload.time,
+        end_time: payload.endTime,
         category: payload.category,
       });
       setEvents(prev =>
         prev.map(ev => (ev.id === tempId ? mapBackendEvent(created) : ev)),
       );
     } catch (e) {
-      console.error('Failed to create event', e);
+      setEvents(prev => prev.filter(ev => ev.id !== tempId));
+      showSaveError('Event Not Saved', e);
     }
   };
 
@@ -121,12 +129,14 @@ export function EventsProvider({ children }: { children: React.ReactNode }) {
       try {
         await domainService.updateEvent(event.id, updates);
       } catch (e) {
-        console.error('Failed to update event', e);
+        setEvents(prev => prev.map(ev => (ev.id === event.id ? event : ev)));
+        showSaveError('Event Not Updated', e);
       }
     }
   };
 
   const deleteEventItem = async (event: Event) => {
+    const previous = events;
     setEvents(prev =>
       prev.filter(ev => !(ev === event || (event.id && ev.id === event.id))),
     );
@@ -134,7 +144,8 @@ export function EventsProvider({ children }: { children: React.ReactNode }) {
       try {
         await domainService.deleteEvent(event.id);
       } catch (e) {
-        console.error('Failed to delete event', e);
+        setEvents(previous);
+        showSaveError('Event Not Deleted', e);
       }
     }
   };
