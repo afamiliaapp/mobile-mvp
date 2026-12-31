@@ -12,20 +12,11 @@ import {
 import Svg, { Circle } from 'react-native-svg';
 import Icon from 'react-native-vector-icons/Feather';
 import AddBudgetModal from '../components/AddBudgetModal';
-import { useBudgets } from '../context/BudgetContext';
+import { useBudgets, BudgetItem } from '../context/BudgetContext';
 
 const { width } = Dimensions.get('window');
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type BudgetItem = {
-  id: string;
-  name: string;
-  spend: number;
-  remaining: number;
-  total: number;
-  usedPercent: number;
-};
-
 type Props = {
   budgets?: BudgetItem[];
   onNewBudget?: () => void;
@@ -283,13 +274,7 @@ const BudgetDashboard = ({
               usedPercent,
             });
           } else {
-            addBudget({
-              name,
-              total: amount,
-              spend: 0,
-              remaining: amount,
-              usedPercent: 0,
-            });
+            addBudget(name, amount);
           }
           setModalVisible(false);
           setEditingItem(null);

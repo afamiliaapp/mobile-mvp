@@ -26,6 +26,13 @@ export async function getSpace(): Promise<FamilySpaceItem> {
   return apiRequest<FamilySpaceItem>('/family/space');
 }
 
+export async function renameSpace(name: string): Promise<FamilySpaceItem> {
+  return apiRequest<FamilySpaceItem>('/family/space', {
+    method: 'PUT',
+    body: { name },
+  });
+}
+
 export async function getMembers(): Promise<FamilyMemberItem[]> {
   return apiRequest<FamilyMemberItem[]>('/family/members');
 }
@@ -34,6 +41,8 @@ export async function inviteMember(payload: {
   type: 'email' | 'username';
   value: string;
   role?: string;
+  display_name?: string;
+  birthdate?: string;
 }) {
   return apiRequest('/family/invite', {
     method: 'POST',
@@ -41,7 +50,39 @@ export async function inviteMember(payload: {
       type: payload.type,
       value: payload.value,
       role: payload.role || 'member',
+      display_name: payload.display_name,
+      birthdate: payload.birthdate,
     },
+  });
+}
+
+export async function getMyInvites() {
+  return apiRequest<
+    { id: number; space_name?: string | null; inviter_name?: string | null }[]
+  >('/family/invites');
+}
+
+export async function acceptInvite(id: number, leaveCurrent: boolean) {
+  return apiRequest(`/family/invites/${id}/accept`, {
+    method: 'POST',
+    body: { leave_current: leaveCurrent },
+  });
+}
+
+export async function declineInvite(id: number) {
+  return apiRequest(`/family/invites/${id}/decline`, { method: 'POST' });
+}
+
+export async function inspectInviteLink(token: string) {
+  return apiRequest<{ space_name: string; inviter_name?: string | null }>(
+    `/family/invites/link/${encodeURIComponent(token)}`,
+  );
+}
+
+export async function joinWithLink(token: string, leaveCurrent: boolean) {
+  return apiRequest(`/family/invites/link/${encodeURIComponent(token)}/join`, {
+    method: 'POST',
+    body: { leave_current: leaveCurrent },
   });
 }
 

@@ -7,7 +7,7 @@ interface ExpenseItemProps {
   title: string;
   amount: number;
   paidBy: string;
-  time: string;
+  time?: string;
   date: string;
   category: string;
   onViewDetails?: () => void;
@@ -17,7 +17,7 @@ const ExpenseItem = ({
   title = 'Groceries at market',
   amount = 5000,
   paidBy = 'Mom',
-  time = '04:00 PM',
+  time,
   date = '29 Feb 2025',
   category = 'Grocies',
   onViewDetails,
@@ -32,8 +32,12 @@ const ExpenseItem = ({
         </Text>
 
         <View style={styles.metaRow}>
-          <Text style={styles.metaText}>{time}</Text>
-          <View style={styles.divider} />
+          {!!time && (
+            <>
+              <Text style={styles.metaText}>{time}</Text>
+              <View style={styles.divider} />
+            </>
+          )}
           <Text style={styles.metaText}>{date}</Text>
           <View style={styles.divider} />
           <Text style={[styles.metaText, styles.categoryText]}>{category}</Text>

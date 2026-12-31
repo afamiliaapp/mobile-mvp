@@ -36,7 +36,6 @@ const ExpenseDetails = ({ expense, onBack, onEdit, onDelete }: any) => {
         </View>
 
         <ScrollView
-          contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
           {[

@@ -18,6 +18,8 @@ import { MenuProvider } from './context/Menucontex';
 import { ChoreProvider } from './context/ChoreContext';
 import { MealProvider } from './context/MealContext';
 import { BudgetProvider } from './context/BudgetContext';
+import { FamilyProvider } from './context/FamilyContext';
+import FamilyInvitations from './components/FamilyInvitations';
 import { getAuthToken, setUnauthorizedHandler } from './services/api';
 import { resolveMediaUrl } from './services/config';
 import * as authService from './services/authService';
@@ -162,17 +164,20 @@ const App: React.FC = () => {
   return (
     <AuthProvider>
       <ThemeProvider>
-        <EventsProvider>
-          <BudgetProvider>
-            <MenuProvider>
-              <MealProvider>
-                <ChoreProvider>
-                  <AppNavigator />
-                </ChoreProvider>
-              </MealProvider>
-            </MenuProvider>
-          </BudgetProvider>
-        </EventsProvider>
+        <FamilyProvider>
+          <EventsProvider>
+            <BudgetProvider>
+              <MenuProvider>
+                <MealProvider>
+                  <ChoreProvider>
+                    <AppNavigator />
+                    <FamilyInvitations />
+                  </ChoreProvider>
+                </MealProvider>
+              </MenuProvider>
+            </BudgetProvider>
+          </EventsProvider>
+        </FamilyProvider>
       </ThemeProvider>
     </AuthProvider>
   );

@@ -1,7 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import Onboarding from '../screens/Onboarding';
-import Signin from '../screens/Signin';
+import Signin from '../screens/SignIn';
 import Signup from '../screens/Signup';
 import SignupTwo from '../screens/SignupTwo';
 import OtpVerification from '../screens/OtpVerification';

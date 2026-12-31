@@ -17,13 +17,15 @@ import AddMealPlanModal from '../components/AddMealPlanModal';
 import MealPlannerBar from '../components/MealPlannerBar';
 import { useMeals } from '../context/MealContext';
 import BackButton from '../components/BackButton';
+import { toIsoDate, WEEKDAYS } from '../utils/dates';
 import ThemedText from '../components/ThemedText';
 
 const Meal = () => {
   const navigation = useNavigation<any>();
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = toIsoDate(new Date());
   const [selectedDate, setSelectedDate] = useState(today);
+  const [shownMonth, setShownMonth] = useState(today);
   const [modalVisible, setModalVisible] = useState(false);
 
   // ✅ Search states
@@ -37,6 +39,7 @@ const Meal = () => {
     selectedDay: string;
     mealTime: string;
     member: string;
+    memberId: number | null;
     notes: string;
   }) => {
     addMeal({
@@ -44,19 +47,23 @@ const Meal = () => {
       category: data.mealTime,
       day: data.selectedDay,
       member: data.member,
+      memberId: data.memberId,
       notes: data.notes,
     });
     setModalVisible(false);
   };
 
   // ✅ Calendar markings
-  const markedDates = meals.reduce((acc, meal) => {
-    acc[meal.day] = {
-      marked: true,
-      dotColor: '#302B80',
-    };
-    return acc;
-  }, {} as any);
+  // Meals repeat weekly, so mark each of their weekdays in the month on screen.
+  const markedDates: any = {};
+  const mealDays = new Set(meals.map(meal => meal.day));
+  const [year, month] = shownMonth.split('-').map(Number);
+  for (let d = new Date(year, month - 1, 1); d.getMonth() === month - 1; ) {
+    if (mealDays.has(WEEKDAYS[d.getDay()])) {
+      markedDates[toIsoDate(d)] = { marked: true, dotColor: '#302B80' };
+    }
+    d.setDate(d.getDate() + 1);
+  }
 
   markedDates[selectedDate] = {
     ...(markedDates[selectedDate] || {}),
@@ -90,6 +97,7 @@ const Meal = () => {
               <Calendar
                 current={today}
                 onDayPress={day => setSelectedDate(day.dateString)}
+                onMonthChange={m => setShownMonth(m.dateString)}
                 markingType={'custom'}
                 markedDates={markedDates}
                 theme={{

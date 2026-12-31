@@ -12,6 +12,7 @@ import {
   TouchableWithoutFeedback,
   KeyboardAvoidingView,
 } from 'react-native';
+import { useFamily } from '../context/FamilyContext';
 import Icon from 'react-native-vector-icons/Feather';
 
 const DAYS = [
@@ -24,7 +25,10 @@ const DAYS = [
   'Sunday',
 ];
 const MEAL_TIMES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
-const MEMBERS = ['Dad', 'Mom', 'Brother', 'Sister', 'Others'];
+
+type Option = { key: string; label: string };
+const asOptions = (names: string[]): Option[] =>
+  names.map(name => ({ key: name, label: name }));
 
 type DropdownField = 'day' | 'mealTime' | 'member' | null;
 
@@ -32,7 +36,8 @@ interface DropdownProps {
   label: string;
   value: string;
   placeholder: string;
-  options: string[];
+  selected: string;
+  options: Option[];
   isOpen: boolean;
   onOpen: () => void;
   onSelect: (val: string) => void;
@@ -41,6 +46,7 @@ interface DropdownProps {
 const Dropdown: React.FC<DropdownProps> = ({
   label,
   value,
+  selected,
   placeholder,
   options,
   isOpen,
@@ -64,20 +70,20 @@ const Dropdown: React.FC<DropdownProps> = ({
       <View style={styles.optionsList}>
         {options.map(opt => (
           <TouchableOpacity
-            key={opt}
-            style={[styles.optionItem, value === opt && styles.optionSelected]}
-            onPress={() => onSelect(opt)}
+            key={opt.key}
+            style={[styles.optionItem, selected === opt.key && styles.optionSelected]}
+            onPress={() => onSelect(opt.key)}
             activeOpacity={0.7}
           >
             <Text
               style={[
                 styles.optionText,
-                value === opt && styles.optionTextSelected,
+                selected === opt.key && styles.optionTextSelected,
               ]}
             >
-              {opt}
+              {opt.label}
             </Text>
-            {value === opt && <Text style={styles.checkmark}>✓</Text>}
+            {selected === opt.key && <Text style={styles.checkmark}>✓</Text>}
           </TouchableOpacity>
         ))}
       </View>
@@ -101,7 +107,10 @@ const AddMealPlanModal: React.FC<AddMealPlanModalProps> = ({
   const [mealName, setMealName] = useState('');
   const [selectedDay, setSelectedDay] = useState('');
   const [mealTime, setMealTime] = useState('Breakfast');
-  const [member, setMember] = useState('');
+  const [memberId, setMemberId] = useState<number | null>(null);
+  const { people, nameOf } = useFamily();
+  // The saved name still shows if that person has left the family.
+  const member = nameOf(memberId, initialData?.member);
   const [notes, setNotes] = useState('');
   const [openDropdown, setOpenDropdown] = useState<DropdownField>(null);
 
@@ -110,14 +119,14 @@ const AddMealPlanModal: React.FC<AddMealPlanModalProps> = ({
       setMealName(initialData.title || '');
       setSelectedDay(initialData.day || '');
       setMealTime(initialData.category || 'Breakfast');
-      setMember(initialData.member || '');
+      setMemberId(initialData.memberId ?? null);
       setNotes(initialData.notes || '');
     } else if (visible && !initialData) {
       // Reset if adding new
       setMealName('');
       setSelectedDay('');
       setMealTime('Breakfast');
-      setMember('');
+      setMemberId(null);
       setNotes('');
     }
   }, [visible, initialData]);
@@ -134,6 +143,7 @@ const AddMealPlanModal: React.FC<AddMealPlanModalProps> = ({
       selectedDay,
       mealTime,
       member,
+      memberId,
       notes,
     });
     onClose();
@@ -144,7 +154,7 @@ const AddMealPlanModal: React.FC<AddMealPlanModalProps> = ({
     setMealName('');
     setSelectedDay('');
     setMealTime('Breakfast');
-    setMember('');
+    setMemberId(null);
     setNotes('');
     setOpenDropdown(null);
     onClose();
@@ -208,7 +218,8 @@ const AddMealPlanModal: React.FC<AddMealPlanModalProps> = ({
               label="Day"
               value={selectedDay}
               placeholder="Select day"
-              options={DAYS}
+              selected={selectedDay}
+              options={asOptions(DAYS)}
               isOpen={openDropdown === 'day'}
               onOpen={() => toggleDropdown('day')}
               onSelect={val => {
@@ -222,7 +233,8 @@ const AddMealPlanModal: React.FC<AddMealPlanModalProps> = ({
               label="Meal time"
               value={mealTime}
               placeholder="Select meal time"
-              options={MEAL_TIMES}
+              selected={mealTime}
+              options={asOptions(MEAL_TIMES)}
               isOpen={openDropdown === 'mealTime'}
               onOpen={() => toggleDropdown('mealTime')}
               onSelect={val => {
@@ -236,11 +248,15 @@ const AddMealPlanModal: React.FC<AddMealPlanModalProps> = ({
               label="Who's cooking?"
               value={member}
               placeholder="Select member"
-              options={MEMBERS}
+              selected={String(memberId)}
+              options={people.map(p => ({
+                key: String(p.userId),
+                label: p.name,
+              }))}
               isOpen={openDropdown === 'member'}
               onOpen={() => toggleDropdown('member')}
               onSelect={val => {
-                setMember(val);
+                setMemberId(Number(val));
                 setOpenDropdown(null);
               }}
             />

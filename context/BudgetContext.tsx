@@ -3,6 +3,8 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthContext } from '../App';
 import * as domainService from '../services/domainService';
+import { toIsoDate } from '../utils/dates';
+import { showSaveError } from '../utils/showSaveError';
 
 const STORAGE_KEY = '@family_budgets_data';
 
@@ -33,11 +35,27 @@ const mapBackendBudget = (b: any): BudgetItem => {
       amount: Number(e.amount),
       date: e.expense_date,
       category: e.category || 'General',
-      details: e.details || '',
-      paidBy: e.creator?.name || e.creator?.firstname || 'Family',
+      description: e.details || '',
+      time: e.expense_time || '',
+      // Expenses saved before this was recorded count as paid by whoever added them.
+      paidBy: e.payer?.name || e.creator?.name || 'Family',
+      paidById: e.payer?.id ?? e.creator?.id,
     })),
   };
 };
+
+const toExpensePayload = (e: any) => ({
+  name: e.name,
+  amount: Number(e.amount),
+  // Expenses from the API hold an ISO date; the form adds isoDate.
+  expense_date:
+    e.isoDate ||
+    (/^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : toIsoDate(new Date())),
+  category: e.category,
+  details: e.description,
+  expense_time: e.time || undefined,
+  paid_by: e.paidById,
+});
 
 interface BudgetContextType {
   budgets: BudgetItem[];
@@ -102,7 +120,8 @@ export const BudgetProvider = ({ children }: { children: React.ReactNode }) => {
         prev.map(b => (b.id === tempId ? mapBackendBudget(created) : b)),
       );
     } catch (e) {
-      console.error('Failed to create budget', e);
+      setBudgets(prev => prev.filter(b => b.id !== tempId));
+      showSaveError('Budget Not Saved', e);
     }
   };
 
@@ -112,23 +131,21 @@ export const BudgetProvider = ({ children }: { children: React.ReactNode }) => {
 
     if (/^\d+$/.test(updated.id)) {
       try {
-        // Sync new or deleted expenses when modified from BudgetDetails
+        // Sync new, edited or deleted expenses when modified from BudgetDetails
         if (previous) {
-          const prevIds = new Set(previous.expenses.map((e: any) => String(e.id)));
           const nextIds = new Set(updated.expenses.map((e: any) => String(e.id)));
 
           for (const exp of updated.expenses) {
-            if (!prevIds.has(String(exp.id))) {
-              const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(exp.date || '')
-                ? exp.date
-                : new Date().toISOString().split('T')[0];
-              await domainService.createExpense(updated.id, {
-                name: exp.name,
-                amount: Number(exp.amount),
-                expense_date: isoDate,
-                category: exp.category,
-                details: exp.details,
-              });
+            const old = previous.expenses.find(
+              (e: any) => String(e.id) === String(exp.id),
+            );
+            const payload = toExpensePayload(exp);
+            if (!old) {
+              await domainService.createExpense(updated.id, payload);
+            } else if (
+              JSON.stringify(toExpensePayload(old)) !== JSON.stringify(payload)
+            ) {
+              await domainService.updateExpense(updated.id, exp.id, payload);
             }
           }
 
@@ -139,24 +156,39 @@ export const BudgetProvider = ({ children }: { children: React.ReactNode }) => {
           }
         }
 
-        await domainService.updateBudget(updated.id, {
-          name: updated.name,
-          total_limit: updated.total,
-        });
+        // Only when the budget itself changed, so saving an expense can't undo
+        // another member's rename.
+        if (
+          !previous ||
+          previous.name !== updated.name ||
+          previous.total !== updated.total
+        ) {
+          await domainService.updateBudget(updated.id, {
+            name: updated.name,
+            total_limit: updated.total,
+          });
+        }
         await refreshBudgets();
       } catch (e) {
-        console.error('Failed to update budget', e);
+        if (previous) {
+          setBudgets(prev => prev.map(b => (b.id === updated.id ? previous : b)));
+        }
+        showSaveError('Changes Not Saved', e);
+        // Some of the changes may have been saved before the failure.
+        await refreshBudgets();
       }
     }
   };
 
   const deleteBudget = async (id: string) => {
+    const previous = budgets;
     setBudgets(prev => prev.filter(b => b.id !== id));
     if (/^\d+$/.test(id)) {
       try {
         await domainService.deleteBudget(id);
       } catch (e) {
-        console.error('Failed to delete budget', e);
+        setBudgets(previous);
+        showSaveError('Budget Not Deleted', e);
       }
     }
   };

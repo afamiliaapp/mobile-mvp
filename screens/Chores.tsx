@@ -19,9 +19,10 @@ import Icon from 'react-native-vector-icons/Feather';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useChores, Chore } from '../context/ChoreContext';
 import ThemedText from '../components/ThemedText';
+import { toIsoDate, fromIsoDate } from '../utils/dates';
+import { FamilyPerson, useFamily } from '../context/FamilyContext';
 
 type Tab = 'all' | 'open' | 'closed';
-type MemberTag = { id: string; label: string };
 
 const ChoreCard = ({
   item,
@@ -59,7 +60,7 @@ const ChoreCard = ({
     <View style={cardStyles.bottomRow}>
       <View style={cardStyles.meta}>
         <Text style={cardStyles.metaText}>
-          {item.dueTime} | {item.dueDate} | {item.assigneeCount}+ member
+          {item.dueTime} | {item.dueDate} | {item.assignees.length}+ member
         </Text>
         {item.overdue && <Text style={cardStyles.overdue}> | Overdue</Text>}
       </View>
@@ -81,14 +82,17 @@ const Chores = ({ route, navigation }: any) => {
   const { chores, toggleStatus, addChore, updateChore } = useChores();
 
   const [isModalVisible, setIsModalVisible] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingItem, setEditingItem] = useState<Chore | null>(null);
+  const editingId = editingItem?.id;
 
   const [choreName, setChoreName] = useState('');
   const [choreDesc, setChoreDesc] = useState('');
   const [dueTime, setDueTime] = useState<Date | null>(null);
   const [dueDate, setDueDate] = useState<Date | null>(null);
   const [memberInput, setMemberInput] = useState('');
-  const [members, setMembers] = useState<MemberTag[]>([]);
+  const [members, setMembers] = useState<FamilyPerson[]>([]);
+  const [choosingMembers, setChoosingMembers] = useState(false);
+  const { people, nameOf } = useFamily();
   const [reminder, setReminder] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -98,11 +102,16 @@ const Chores = ({ route, navigation }: any) => {
       const item = route.params.editItem;
       setChoreName(item.title);
       setChoreDesc(item.description);
-      setEditingId(item.id);
+      setDueDate(fromIsoDate(item.isoDueDate));
+      setMembers(item.assignees);
+      setEditingItem(item);
       setIsModalVisible(true);
       navigation.setParams({ editItem: undefined });
     }
   }, [route.params?.editItem]);
+
+  const savedTime =
+    editingItem && editingItem.dueTime !== '--:--' ? editingItem.dueTime : '';
 
   const formatTime = (d: Date) =>
     d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -114,15 +123,19 @@ const Chores = ({ route, navigation }: any) => {
       year: 'numeric',
     });
 
-  const addMemberTag = () => {
-    const val = memberInput.trim();
-    if (!val) return;
-    setMembers(prev => [...prev, { id: Date.now().toString(), label: val }]);
+  const memberChoices = people.filter(
+    p =>
+      !members.some(m => m.userId === p.userId) &&
+      p.name.toLowerCase().includes(memberInput.trim().toLowerCase()),
+  );
+
+  const addMember = (person: FamilyPerson) => {
+    setMembers(prev => [...prev, person]);
     setMemberInput('');
   };
 
-  const removeMemberTag = (id: string) =>
-    setMembers(prev => prev.filter(m => m.id !== id));
+  const removeMember = (userId: number) =>
+    setMembers(prev => prev.filter(m => m.userId !== userId));
 
   const resetForm = () => {
     setChoreName('');
@@ -131,8 +144,9 @@ const Chores = ({ route, navigation }: any) => {
     setDueDate(null);
     setMembers([]);
     setMemberInput('');
+    setChoosingMembers(false);
     setReminder(false);
-    setEditingId(null);
+    setEditingItem(null);
   };
 
   const closeModal = () => {
@@ -146,15 +160,17 @@ const Chores = ({ route, navigation }: any) => {
     const isOverdue = !!dueDate && dueDate < now;
 
     const chore: Chore = {
-      id: editingId || Date.now().toString(),
+      id: editingId || `temp-${Date.now()}`,
       title: choreName.trim(),
       description: choreDesc.trim(),
-      assigneeCount: members.length || 1,
+      assignees: members,
       dueDate: dueDate ? formatDate(dueDate) : 'No due date',
-      dueTime: dueTime ? formatTime(dueTime) : '--:--',
-      status: 'open',
+      dueTime: dueTime
+        ? formatTime(dueTime)
+        : editingItem?.dueTime || '--:--',
+      status: editingItem?.status || 'open',
       overdue: isOverdue,
-      isoDueDate: dueDate ? dueDate.toISOString().split('T')[0] : null,
+      isoDueDate: dueDate ? toIsoDate(dueDate) : null,
     };
 
     // ✅ Fix: update if editing, add if new
@@ -290,7 +306,10 @@ const Chores = ({ route, navigation }: any) => {
           <Modal visible={isModalVisible} animationType="slide" transparent>
             <View style={styles.overlay}>
               <View style={styles.modalContent}>
-                <ScrollView showsVerticalScrollIndicator={false}>
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                >
                   {/* Header */}
                   <View style={styles.modalHeader}>
                     <ThemedText variant="title" style={styles.modalTitle}>
@@ -342,10 +361,14 @@ const Chores = ({ route, navigation }: any) => {
                     >
                       <ThemedText
                         style={
-                          dueTime ? styles.inputText : styles.inputPlaceholder
+                          dueTime || savedTime
+                            ? styles.inputText
+                            : styles.inputPlaceholder
                         }
                       >
-                        {dueTime ? formatTime(dueTime) : 'Select time'}
+                        {dueTime
+                          ? formatTime(dueTime)
+                          : savedTime || 'Select time'}
                       </ThemedText>
                       <Icon name="clock" size={16} color="#9b9b9b" />
                     </TouchableOpacity>
@@ -398,10 +421,10 @@ const Chores = ({ route, navigation }: any) => {
                     </ThemedText>
                     <View style={styles.memberWrap}>
                       {members.map(m => (
-                        <View key={m.id} style={styles.tag}>
-                          <Text style={styles.tagText}>{m.label}</Text>
+                        <View key={m.userId} style={styles.tag}>
+                          <Text style={styles.tagText}>{nameOf(m.userId, m.name)}</Text>
                           <TouchableOpacity
-                            onPress={() => removeMemberTag(m.id)}
+                            onPress={() => removeMember(m.userId)}
                           >
                             <Text style={styles.tagClose}>×</Text>
                           </TouchableOpacity>
@@ -413,10 +436,28 @@ const Chores = ({ route, navigation }: any) => {
                         placeholderTextColor="#b8b8b8"
                         value={memberInput}
                         onChangeText={setMemberInput}
-                        onSubmitEditing={addMemberTag}
+                        onFocus={() => setChoosingMembers(true)}
+                        onSubmitEditing={() => {
+                          if (memberInput.trim() && memberChoices.length) {
+                            addMember(memberChoices[0]);
+                          }
+                        }}
                         returnKeyType="done"
                       />
                     </View>
+                    {choosingMembers && memberChoices.length > 0 && (
+                      <View style={[styles.memberWrap, styles.memberChoices]}>
+                        {memberChoices.map(p => (
+                          <TouchableOpacity
+                            key={p.userId}
+                            style={styles.tag}
+                            onPress={() => addMember(p)}
+                          >
+                            <Text style={styles.tagText}>{p.name}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
                   </View>
 
                   {/* Reminder */}
@@ -645,6 +686,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fafafa',
     minHeight: 50,
   },
+  memberChoices: { marginTop: 6 },
   tag: {
     flexDirection: 'row',
     alignItems: 'center',

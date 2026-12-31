@@ -10,6 +10,7 @@ import {
 import Svg, { Circle } from 'react-native-svg';
 import Icon from 'react-native-vector-icons/Feather';
 import ExpenseItem from './ExpenseItem';
+import { useFamily } from '../context/FamilyContext';
 import AddExpenseModal from './AddExpenseModal';
 import AddBudgetModal from './AddBudgetModal';
 import DeleteBudgetModal from './DeleteBudgetModal';
@@ -70,7 +71,15 @@ const BudgetDetails = ({ budget, onDelete, onBack, onUpdateBudget }: any) => {
   const [expenseToEdit, setExpenseToEdit] = useState<any>(null);
   const [isDeleteExpenseModalVisible, setDeleteExpenseModalVisible] =
     useState(false);
-  const expenses = budget.expenses || [];
+  const { nameOf } = useFamily();
+  const expenses = useMemo(
+    () =>
+      (budget.expenses || []).map((e: any) => ({
+        ...e,
+        paidBy: nameOf(e.paidById, e.paidBy),
+      })),
+    [budget.expenses, nameOf],
+  );
   // Calculate Top Categories and Members
   const analytics = useMemo(() => {
     const categoryMap: any = {};
@@ -148,13 +157,17 @@ const BudgetDetails = ({ budget, onDelete, onBack, onUpdateBudget }: any) => {
 
   // If an expense is selected, show the Details view instead of the list/overview
   if (selectedExpenseForDetails) {
+    // Read from the budget so a failed save shows the original values again.
+    const shownExpense =
+      expenses.find((e: any) => e.id === selectedExpenseForDetails.id) ||
+      selectedExpenseForDetails;
     return (
       <>
         <ExpenseDetails
-          expense={selectedExpenseForDetails}
+          expense={shownExpense}
           onBack={() => setSelectedExpenseForDetails(null)}
           onEdit={() => {
-            setExpenseToEdit(selectedExpenseForDetails);
+            setExpenseToEdit(shownExpense);
             setExpenseModalVisible(true);
           }}
           // CHANGE THIS: Don't delete, just show the modal

@@ -10,6 +10,7 @@ export async function createEvent(payload: {
   description?: string;
   date: string;
   time?: string;
+  end_time?: string;
   category: string;
 }) {
   return apiRequest('/events/', { method: 'POST', body: payload });
@@ -40,7 +41,7 @@ export async function getChores() {
 export async function createChore(payload: {
   title: string;
   description?: string;
-  assignee_id?: number | null;
+  assignee_ids?: number[];
   due_date?: string | null;
   due_time?: string | null;
   status?: string;
@@ -118,9 +119,27 @@ export async function createExpense(
     expense_date: string;
     category?: string;
     details?: string;
+    expense_time?: string;
+    paid_by?: number;
   },
 ) {
   return apiRequest(`/budgets/${budgetId}/expenses`, { method: 'POST', body: payload });
+}
+
+export async function updateExpense(
+  budgetId: number | string,
+  expenseId: number | string,
+  payload: {
+    name: string;
+    amount: number;
+    expense_date: string;
+    category?: string;
+    details?: string;
+    expense_time?: string;
+    paid_by?: number;
+  },
+) {
+  return apiRequest(`/budgets/${budgetId}/expenses/${expenseId}`, { method: 'PUT', body: payload });
 }
 
 export async function deleteExpense(budgetId: number | string, expenseId: number | string) {

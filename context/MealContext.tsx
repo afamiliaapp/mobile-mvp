@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { AuthContext } from '../App';
 import * as domainService from '../services/domainService';
+import { showSaveError } from '../utils/showSaveError';
 
 export interface MealItemType {
   id: string;
@@ -9,6 +10,7 @@ export interface MealItemType {
   day: string;
   selected: boolean;
   member: string;
+  memberId?: number | null;
   notes: string;
   toggleMeal?: (id: string) => void;
 }
@@ -29,6 +31,7 @@ const mapBackendMeal = (m: any): MealItemType => ({
   day: m.day,
   selected: !!m.selected,
   member: m.member?.name || m.member?.firstname || '',
+  memberId: m.member_id,
   notes: m.notes || '',
 });
 
@@ -65,12 +68,14 @@ export const MealProvider = ({ children }: { children: React.ReactNode }) => {
         category: data.category,
         day: data.day,
         notes: data.notes || null,
+        member_id: data.memberId,
       });
       setMeals(prev =>
         prev.map(m => (m.id === tempId ? mapBackendMeal(created) : m)),
       );
     } catch (e) {
-      console.error('Failed to create meal', e);
+      setMeals(prev => prev.filter(m => m.id !== tempId));
+      showSaveError('Meal Not Saved', e);
     }
   };
 
@@ -82,23 +87,29 @@ export const MealProvider = ({ children }: { children: React.ReactNode }) => {
       try {
         await domainService.toggleMeal(id);
       } catch (e) {
-        console.error('Failed to toggle meal', e);
+        setMeals(prev =>
+          prev.map(m => (m.id === id ? { ...m, selected: !m.selected } : m)),
+        );
+        showSaveError('Meal Not Updated', e);
       }
     }
   };
 
   const deleteMeal = async (id: string) => {
+    const previous = meals;
     setMeals(prev => prev.filter(m => m.id !== id));
     if (/^\d+$/.test(id)) {
       try {
         await domainService.deleteMeal(id);
       } catch (e) {
-        console.error('Failed to delete meal', e);
+        setMeals(previous);
+        showSaveError('Meal Not Deleted', e);
       }
     }
   };
 
   const updateMeal = async (updatedData: any) => {
+    const previous = meals.find(m => m.id === updatedData.id);
     setMeals(prev =>
       prev.map(m =>
         m.id === updatedData.id
@@ -108,6 +119,7 @@ export const MealProvider = ({ children }: { children: React.ReactNode }) => {
               day: updatedData.selectedDay,
               category: updatedData.mealTime,
               member: updatedData.member,
+              memberId: updatedData.memberId,
               notes: updatedData.notes,
               selected: updatedData.selected ?? m.selected,
             }
@@ -122,9 +134,13 @@ export const MealProvider = ({ children }: { children: React.ReactNode }) => {
           category: updatedData.mealTime,
           notes: updatedData.notes,
           selected: updatedData.selected,
+          member_id: updatedData.memberId,
         });
       } catch (e) {
-        console.error('Failed to update meal', e);
+        if (previous) {
+          setMeals(prev => prev.map(m => (m.id === previous.id ? previous : m)));
+        }
+        showSaveError('Meal Not Updated', e);
       }
     }
   };

@@ -14,7 +14,7 @@ import ThemedText from './ThemedText';
 import { useEvents, Event } from '../context/Eventscontext';
 
 export default function TodaysSchedule() {
-  const { events, setEvents } = useEvents();
+  const { events, updateEventItem, deleteEventItem } = useEvents();
 
   const [showAll, setShowAll] = useState(false);
   const [viewModalVisible, setViewModalVisible] = useState(false);
@@ -51,10 +51,7 @@ export default function TodaysSchedule() {
 
   const updateEvent = () => {
     if (!selectedEvent) return;
-    const updatedEvents = events.map(e =>
-      e === selectedEvent ? { ...e, name, description, category } : e,
-    );
-    setEvents(updatedEvents);
+    updateEventItem(selectedEvent, { name, description, category });
     setSelectedEvent({ ...selectedEvent, name, description, category });
     setEditModalVisible(false);
     setViewModalVisible(false);
@@ -62,7 +59,7 @@ export default function TodaysSchedule() {
 
   const deleteEvent = () => {
     if (!selectedEvent) return;
-    setEvents(events.filter(e => e !== selectedEvent));
+    deleteEventItem(selectedEvent);
     setDeleteModalVisible(false);
     setViewModalVisible(false);
   };

@@ -13,9 +13,11 @@ import ConfirmationModal from '../components/ConfirmationModal';
 import AddMealPlanModal from '../components/AddMealPlanModal';
 import AppContainer from '../components/AppContainer';
 import MealPlannerBar from '../components/MealPlannerBar';
+import { useFamily } from '../context/FamilyContext';
 
 const MealDetails = ({ route, navigation }: any) => {
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const { nameOf } = useFamily();
   const [editModalVisible, setEditModalVisible] = useState(false);
 
   const { meal, onDelete, onUpdate } = route.params || {
@@ -103,7 +105,7 @@ const MealDetails = ({ route, navigation }: any) => {
 
             <View style={styles.section}>
               <Text style={styles.label}>Who's cooking?</Text>
-              <Text style={styles.value}>{meal.member || 'Not specified'}</Text>
+              <Text style={styles.value}>{nameOf(meal.memberId, meal.member) || 'Not specified'}</Text>
             </View>
 
             <View style={styles.section}>

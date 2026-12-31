@@ -3,11 +3,16 @@
  */
 
 import React from 'react';
-import ReactTestRenderer from 'react-test-renderer';
+import ReactTestRenderer, { act } from 'react-test-renderer';
 import App from '../App';
 
-test('renders correctly', async () => {
-  await ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(<App />);
+test('a signed-out user lands on onboarding', async () => {
+  let app: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    app = ReactTestRenderer.create(<App />);
   });
+  expect(JSON.stringify(app!.toJSON())).toContain(
+    'Share photos, stories, and milestones',
+  );
+  await act(async () => app!.unmount());
 });

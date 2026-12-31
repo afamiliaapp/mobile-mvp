@@ -17,7 +17,9 @@ import AddPhotoModal from '../components/AddPhotoModal';
 import AppContainer from '../components/AppContainer';
 import AlbumDetail from '../components/AlbumDetail';
 import * as domainService from '../services/domainService';
+import { showSaveError } from '../utils/showSaveError';
 import { resolveMediaUrl } from '../services/config';
+import { fromServerTime } from '../utils/dates';
 
 type PhotoItem = {
   id: string;
@@ -50,7 +52,7 @@ const Photos = () => {
       for (const album of albums) {
         nameToId[album.name] = album.id;
         for (const p of album.photos || []) {
-          const uploaded = p.uploaded_at ? new Date(p.uploaded_at) : new Date();
+          const uploaded = p.uploaded_at ? fromServerTime(p.uploaded_at) : new Date();
           flatPhotos.push({
             id: String(p.id),
             albumId: album.id,
@@ -116,16 +118,19 @@ const Photos = () => {
 
   // ── DELETE LOGIC: Remove specific photos ──────────────
   const handleDeletePhotos = async (ids: string[]) => {
+    const previous = photos;
     const targets = photos.filter(p => ids.includes(p.id));
     setPhotos(prev => prev.filter(p => !ids.includes(p.id)));
-    for (const target of targets) {
-      if (target.albumId && target.photoId) {
-        try {
+    try {
+      for (const target of targets) {
+        if (target.albumId && target.photoId) {
           await domainService.deleteAlbumPhoto(target.albumId, target.photoId);
-        } catch (err) {
-          console.error('Failed to delete photo', err);
         }
       }
+    } catch (err) {
+      setPhotos(previous);
+      showSaveError('Photos Not Deleted', err);
+      await loadAlbums(); // some may already be deleted
     }
   };
 
@@ -179,6 +184,7 @@ const Photos = () => {
           onBack={() => setSelectedAlbumName(null)}
           onDeleteSelected={handleDeletePhotos}
           onDeleteAlbum={async () => {
+            const previous = photos;
             const albumId = albumsMap[selectedAlbumName];
             setPhotos(prev => prev.filter(p => p.album !== selectedAlbumName));
             setSelectedAlbumName(null);
@@ -186,7 +192,8 @@ const Photos = () => {
               try {
                 await domainService.deleteAlbum(albumId);
               } catch (err) {
-                console.error('Failed to delete album', err);
+                setPhotos(previous);
+                showSaveError('Album Not Deleted', err);
               }
             }
           }}

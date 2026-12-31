@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import FamilyManagementBar from '../components/FamilyManagementBar';
 
 import MemberList from '../components/MemberList';
@@ -7,21 +7,35 @@ import AppContainer from '../components/AppContainer';
 import ThemedText from '../components/ThemedText';
 import ThemedTextInput from '../components/ThemedTextInput';
 import BackButton from '../components/BackButton';
-import * as familyService from '../services/familyService';
+import { useFocusEffect } from '@react-navigation/native';
+import { useFamily } from '../context/FamilyContext';
 
 export default function Family() {
-  const [spaceName, setSpaceName] = useState('');
+  const { spaceName: savedName, renameSpace, isManager } = useFamily();
+  const [spaceName, setSpaceName] = useState(savedName);
 
-  useEffect(() => {
-    familyService
-      .getSpace()
-      .then(space => {
-        if (space?.name) {
-          setSpaceName(space.name);
-        }
-      })
-      .catch(err => console.error('Failed to load family space', err));
-  }, []);
+  useEffect(() => setSpaceName(savedName), [savedName]);
+
+  const saveName = async () => {
+    const name = spaceName.trim();
+    if (!name || name === savedName) {
+      setSpaceName(savedName);
+      return;
+    }
+    await renameSpace(name);
+  };
+
+  // Leaving the screen with the keyboard still open saves too.
+  const latestSave = useRef(saveName);
+  latestSave.current = saveName;
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        latestSave.current();
+      },
+      [],
+    ),
+  );
 
   return (
     <AppContainer>
@@ -43,6 +57,9 @@ export default function Family() {
               placeholder="Enter text"
               value={spaceName}
               onChangeText={setSpaceName}
+              onBlur={saveName}
+              editable={isManager}
+              returnKeyType="done"
             />
           </View>
 
