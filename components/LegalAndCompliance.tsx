@@ -4,6 +4,7 @@ import ThemedText from './ThemedText';
 import { useNavigation } from '@react-navigation/native';
 import AppContainer from './AppContainer';
 import { ThemeContext } from '../context/ThemeContext';
+import UnreadDot from './UnreadDot';
 
 export default function LegalAndCompliance() {
   const navigation = useNavigation();
@@ -25,6 +26,7 @@ export default function LegalAndCompliance() {
               source={require('../assets/notificationbell.png')}
               style={[styles.bellicon, { tintColor: theme.icon }]} // dynamic icon color
             />
+            <UnreadDot />
           </TouchableOpacity>
         </View>
       </View>
@@ -35,8 +37,6 @@ export default function LegalAndCompliance() {
 const styles = StyleSheet.create({
   continer: {
     height: 42,
-
-    flex: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -76,7 +76,11 @@ const Photos = () => {
       setAlbumsMap(nameToId);
       setPhotos(flatPhotos);
     } catch (err) {
-      console.error('Failed to load albums', err);
+      if ((err as any)?.status === 403) {
+        showSaveError('Photos', err);
+      } else {
+        console.error('Failed to load albums', err);
+      }
     }
   };
 

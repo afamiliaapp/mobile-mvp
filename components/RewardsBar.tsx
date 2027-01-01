@@ -4,6 +4,7 @@ import ThemedText from './ThemedText';
 import { useNavigation } from '@react-navigation/native';
 import AppContainer from './AppContainer';
 import { ThemeContext } from '../context/ThemeContext';
+import UnreadDot from './UnreadDot';
 
 export default function RewardsBar() {
   const navigation = useNavigation();
@@ -25,6 +26,7 @@ export default function RewardsBar() {
               source={require('../assets/notificationbell.png')}
               style={[styles.bellicon, { tintColor: theme.icon }]} // dynamic icon color
             />
+            <UnreadDot />
           </TouchableOpacity>
         </View>
       </View>

@@ -1,9 +1,10 @@
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import React from 'react';
 import AppContainer from '../components/AppContainer';
 import AboutinfoBar from '../components/AboutInfoBar';
 import BackButton from '../components/BackButton';
 import ThemedText from '../components/ThemedText';
+import { APP_UPDATED, APP_VERSION, SUPPORT_EMAIL } from '../config/features';
 
 export default function Info() {
   return (
@@ -57,14 +58,13 @@ export default function Info() {
             </ThemedText>
 
             <ThemedText style={styles.abouttexttitle2}>
-              Current Version: v1.0.0
+              Current Version: v{APP_VERSION}
             </ThemedText>
             <ThemedText style={styles.abouttexttitle2}>
-              Last Updated: [Insert date]
+              Last Updated: {APP_UPDATED}
             </ThemedText>
             <ThemedText style={styles.abouttexttitle2}>
-              Tap Check for Updates to get the latest version from the App Store
-              or Google Play.
+              Get the latest version from the App Store or Google Play.
             </ThemedText>
           </View>
 
@@ -76,8 +76,7 @@ export default function Info() {
             <ThemedText style={styles.abouttext}>
               Afamilia uses trusted third-party services and open-source
               libraries to bring you a secure and reliable experience. We thank
-              the developer community for their contributions. Detailed licenses
-              and acknowledgments can be found here:
+              the developer community for their contributions.
             </ThemedText>
           </View>
           <View>
@@ -96,7 +95,7 @@ export default function Info() {
               space.
             </ThemedText>
             <ThemedText style={styles.abouttexttitle2}>
-              • You can export or delete your data at any time.
+              • You can delete your data at any time.
             </ThemedText>
           </View>
           <View>
@@ -111,7 +110,11 @@ export default function Info() {
                 source={require('../assets/email.png')}
                 style={styles.worldwideimg}
               />
-              <ThemedText>Website: www.afamilia.app</ThemedText>
+              <ThemedText
+                onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)}
+              >
+                Email: {SUPPORT_EMAIL}
+              </ThemedText>
             </View>
 
             <View style={styles.aboutcontactsbox}>
@@ -119,7 +122,11 @@ export default function Info() {
                 source={require('../assets/worldwide.png')}
                 style={styles.worldwideimg}
               />
-              <ThemedText>Website: www.afamilia.app</ThemedText>
+              <ThemedText
+                onPress={() => Linking.openURL('https://www.afamilia.app')}
+              >
+                Website: www.afamilia.app
+              </ThemedText>
             </View>
           </View>
         </ScrollView>

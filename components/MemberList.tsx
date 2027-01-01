@@ -428,7 +428,7 @@ export default function MemberList() {
 
                 {showRoleDropdown && (
                   <View style={styles.dropdown}>
-                    {roles.map(item => (
+                    {['manager', ...roles].map(item => (
                       <TouchableOpacity
                         key={item}
                         style={styles.dropdownItem}

@@ -19,6 +19,10 @@ export async function getNotifications(limit = 20, beforeId?: number) {
   );
 }
 
+export async function getUnreadCount() {
+  return apiRequest<{ unread_count: number }>('/notifications/unread-count');
+}
+
 export async function markNotificationRead(id: number | string) {
   return apiRequest(`/notifications/${id}/read`, { method: 'PATCH' });
 }
@@ -149,6 +153,22 @@ export async function uploadPhoto(photo: PickedPhoto): Promise<string> {
 // --- Support ---
 export async function getSupportMessages() {
   return apiRequest<any[]>('/support/messages');
+}
+
+export type SupportTicket = {
+  id: number;
+  title: string;
+  status: 'open' | 'closed';
+  created_at: string;
+  updated_at: string;
+};
+
+export async function getSupportTickets() {
+  return apiRequest<SupportTicket[]>('/support/tickets');
+}
+
+export async function getTicketMessages(ticketId: number) {
+  return apiRequest<any[]>(`/support/tickets/${ticketId}/messages`);
 }
 
 export async function sendSupportMessage(payload: { content: string; media_url?: string }) {

@@ -63,6 +63,9 @@ const ChoreCard = ({
           {item.dueTime} | {item.dueDate} | {item.assignees.length}+ member
         </Text>
         {item.overdue && <Text style={cardStyles.overdue}> | Overdue</Text>}
+        {item.awaitingApproval && (
+          <Text style={cardStyles.metaText}> | Awaiting approval</Text>
+        )}
       </View>
       <TouchableOpacity
         style={cardStyles.viewBtn}
@@ -92,7 +95,8 @@ const Chores = ({ route, navigation }: any) => {
   const [memberInput, setMemberInput] = useState('');
   const [members, setMembers] = useState<FamilyPerson[]>([]);
   const [choosingMembers, setChoosingMembers] = useState(false);
-  const { people, nameOf } = useFamily();
+  const [points, setPoints] = useState('');
+  const { people, nameOf, isParent } = useFamily();
   const [reminder, setReminder] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -104,6 +108,7 @@ const Chores = ({ route, navigation }: any) => {
       setChoreDesc(item.description);
       setDueDate(fromIsoDate(item.isoDueDate));
       setMembers(item.assignees);
+      setPoints(item.pointsReward ? String(item.pointsReward) : '');
       setEditingItem(item);
       setIsModalVisible(true);
       navigation.setParams({ editItem: undefined });
@@ -140,6 +145,7 @@ const Chores = ({ route, navigation }: any) => {
   const resetForm = () => {
     setChoreName('');
     setChoreDesc('');
+    setPoints('');
     setDueTime(null);
     setDueDate(null);
     setMembers([]);
@@ -171,6 +177,7 @@ const Chores = ({ route, navigation }: any) => {
       status: editingItem?.status || 'open',
       overdue: isOverdue,
       isoDueDate: dueDate ? toIsoDate(dueDate) : null,
+      pointsReward: Number(points) || 0,
     };
 
     // ✅ Fix: update if editing, add if new
@@ -459,6 +466,24 @@ const Chores = ({ route, navigation }: any) => {
                       </View>
                     )}
                   </View>
+
+                  {/* Points: the API lets only parents set them */}
+                  {isParent && (
+                    <View style={styles.field}>
+                      <ThemedText style={styles.fieldLabel}>
+                        REWARD POINTS
+                      </ThemedText>
+                      <TextInput
+                        style={styles.input}
+                        placeholder="0"
+                        placeholderTextColor="#b8b8b8"
+                        keyboardType="number-pad"
+                        maxLength={4}
+                        value={points}
+                        onChangeText={text => setPoints(text.replace(/\D/g, ''))}
+                      />
+                    </View>
+                  )}
 
                   {/* Reminder */}
                   <View style={styles.reminderRow}>

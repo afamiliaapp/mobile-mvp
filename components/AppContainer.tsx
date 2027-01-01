@@ -15,5 +15,8 @@ export default function AppContainer({ children }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    // Heading bars are wrapped in this too. Without a minimum, tall content below
+    // squeezes the bar and the back button covers the heading.
+    minHeight: 44,
   },
 });

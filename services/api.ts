@@ -40,6 +40,10 @@ export class ApiError extends Error {
   }
 }
 
+/** Uploads get longer, because photos take time on a slow connection. */
+const TIMEOUT_MS = 30000;
+const UPLOAD_TIMEOUT_MS = 120000;
+
 export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: any;
@@ -71,18 +75,35 @@ export async function apiRequest<T = any>(
   }
 
   const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`;
-  const response = await fetch(url, {
-    method,
-    headers: requestHeaders,
-    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    isFormData ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS,
+  );
+  let response: Response;
+  let text = '';
+  try {
+    response = await fetch(url, {
+      method,
+      headers: requestHeaders,
+      body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (response.status !== 204) {
+      text = await response.text();
+    }
+  } catch {
+    // No connection, or the server took too long
+    throw new ApiError('Please check your connection and try again.', 0);
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (response.status === 204) {
     return undefined as T;
   }
 
   let data: any = null;
-  const text = await response.text();
   if (text) {
     try {
       data = JSON.parse(text);

@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { ThemeContext } from '../context/ThemeContext';
 import ThemedText from './ThemedText';
 import { AuthContext } from '../App';
+import UnreadDot from './UnreadDot';
 
 export default function NotificationBar() {
   const navigation = useNavigation();
@@ -41,6 +42,7 @@ export default function NotificationBar() {
             source={require('../assets/notificationbell.png')}
             style={[styles.bellicon, { tintColor: theme.icon }]} // dynamic icon color
           />
+          <UnreadDot />
         </TouchableOpacity>
       </View>
     </View>
@@ -50,8 +52,6 @@ export default function NotificationBar() {
 const styles = StyleSheet.create({
   continer: {
     height: 32,
-
-    flex: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

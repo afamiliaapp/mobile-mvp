@@ -4,6 +4,7 @@ import ThemedText from './ThemedText';
 import { useNavigation } from '@react-navigation/native';
 import AppContainer from './AppContainer';
 import { ThemeContext } from '../context/ThemeContext';
+import UnreadDot from './UnreadDot';
 
 export default function ChatBar() {
   const navigation = useNavigation();
@@ -24,6 +25,7 @@ export default function ChatBar() {
             source={require('../assets/notificationbell.png')}
             style={[styles.bellicon, { tintColor: theme.icon }]} // dynamic icon color
           />
+          <UnreadDot />
         </TouchableOpacity>
       </View>
     </View>
@@ -35,8 +37,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-
-    flex: 0,
   },
 
   title: {

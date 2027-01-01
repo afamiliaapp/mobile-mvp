@@ -26,6 +26,7 @@ const ChoreDetails = ({ route, navigation }: any) => {
     },
     { label: 'Description', value: item.description || 'No description' },
     { label: 'Due time', value: item.dueTime },
+    { label: 'Reward points', value: String(item.pointsReward || 0) },
     { label: 'Due date', value: item.dueDate },
     {
       label: 'Status',

@@ -17,6 +17,7 @@ export interface UserProfile {
   preferred_language?: string | null;
   date_of_birth?: string | null;
   avatar_url?: string | null;
+  email_verified?: boolean;
 }
 
 export interface SignUpPayload {
@@ -164,5 +165,12 @@ export async function changePassword(current_password: string, new_password: str
   return apiRequest<{ message: string }>('/users/me/change-password', {
     method: 'POST',
     body: { current_password, new_password },
+  });
+}
+
+export async function deleteAccount(password: string) {
+  return apiRequest<void>('/users/me', {
+    method: 'DELETE',
+    body: { password },
   });
 }

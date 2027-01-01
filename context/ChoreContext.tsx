@@ -1,7 +1,9 @@
 'use client';
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import { Alert } from 'react-native';
 import { AuthContext } from '../App';
 import * as domainService from '../services/domainService';
+import { useFamily } from './FamilyContext';
 import { showSaveError } from '../utils/showSaveError';
 
 export type Chore = {
@@ -14,6 +16,9 @@ export type Chore = {
   status: 'open' | 'closed';
   overdue: boolean;
   isoDueDate?: string | null;
+  pointsReward?: number;
+  /** Done, but a parent must approve the points. */
+  awaitingApproval?: boolean;
 };
 
 const formatDisplayDate = (iso?: string | null) => {
@@ -44,6 +49,8 @@ const mapBackendChore = (c: any): Chore => {
     status: c.status === 'closed' ? 'closed' : 'open',
     overdue: isOverdue,
     isoDueDate: dueIso,
+    pointsReward: c.points_reward || 0,
+    awaitingApproval: !!c.awaiting_approval,
   };
 };
 
@@ -53,6 +60,7 @@ export const ChoreProvider = ({ children }: { children: React.ReactNode }) => {
   const [chores, setChores] = useState<Chore[]>([]);
   const auth = useContext(AuthContext);
   const isAuthenticated = auth?.isAuthenticated;
+  const { isParent } = useFamily();
 
   const refreshChores = async () => {
     try {
@@ -81,6 +89,7 @@ export const ChoreProvider = ({ children }: { children: React.ReactNode }) => {
         due_time: newChore.dueTime !== '--:--' ? newChore.dueTime : null,
         status: newChore.status,
         assignee_ids: newChore.assignees.map(a => a.userId),
+        points_reward: newChore.pointsReward,
       });
       setChores(prev =>
         prev.map(c => (c.id === newChore.id ? mapBackendChore(created) : c)),
@@ -103,6 +112,7 @@ export const ChoreProvider = ({ children }: { children: React.ReactNode }) => {
           due_time: updated.dueTime !== '--:--' ? updated.dueTime : undefined,
           status: updated.status,
           assignee_ids: updated.assignees.map(a => a.userId),
+          points_reward: updated.pointsReward,
         });
         setChores(prev =>
           prev.map(c => (c.id === updated.id ? mapBackendChore(saved) : c)),
@@ -129,8 +139,31 @@ export const ChoreProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const toggleStatus = async (id: string) => {
+  const approveChore = async (id: string) => {
+    try {
+      const saved = await domainService.approveChore(id);
+      setChores(prev =>
+        prev.map(c => (c.id === id ? mapBackendChore(saved) : c)),
+      );
+    } catch (e) {
+      showSaveError('Chore Not Approved', e);
+    }
+  };
+
+  const toggleStatus = async (id: string, reopen = false) => {
     const previous = chores.find(c => c.id === id);
+    if (previous?.awaitingApproval && isParent && !reopen) {
+      Alert.alert(
+        'Approve Chore',
+        `Award the points for "${previous.title}"?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Reopen', onPress: () => toggleStatus(id, true) },
+          { text: 'Approve', onPress: () => approveChore(id) },
+        ],
+      );
+      return;
+    }
     setChores(prev =>
       prev.map(c =>
         c.id === id

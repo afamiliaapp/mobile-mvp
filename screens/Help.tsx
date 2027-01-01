@@ -2,10 +2,13 @@ import AppContainer from '../components/AppContainer';
 import SupportBar from '../components/SupportBar';
 import BackButton from '../components/BackButton';
 import ThemedText from '../components/ThemedText';
-import React, { useState } from 'react';
+import React, { useCallback, useContext, useState } from 'react';
 import { View, Pressable, StyleSheet, Image, ScrollView } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { AuthContext } from '../App';
+import * as featuresService from '../services/featuresService';
+import { fromServerTime, timeAgo } from '../utils/dates';
 
 export default function Help() {
   const navigation = useNavigation();
@@ -15,37 +18,17 @@ export default function Help() {
   };
   const [activeTicket, setActiveTicket] = useState('all');
 
-  // ✅ Dummy Ticket Data
-  const tickets = [
-    {
-      id: 1,
-      title: 'Payment not successful',
-      time: '2 hours ago',
-      date: '29 feb 2025',
-      status: 'Resolved',
-    },
-    {
-      id: 2,
-      title: 'Unable to login',
-      time: '2 hours ago',
-      date: '29 feb 2025',
-      status: 'closed',
-    },
-    {
-      id: 3,
-      title: 'App crashing',
-      time: '2 hours ago',
-      date: '29 feb 2025',
-      status: 'open',
-    },
-    {
-      id: 4,
-      title: 'Refund request',
-      time: '2 hours ago',
-      date: '29 feb 2025',
-      status: 'Resolved',
-    },
-  ];
+  const [tickets, setTickets] = useState<featuresService.SupportTicket[]>([]);
+  const { profile } = useContext(AuthContext);
+
+  useFocusEffect(
+    useCallback(() => {
+      featuresService
+        .getSupportTickets()
+        .then(setTickets)
+        .catch(err => console.error('Failed to load tickets', err));
+    }, []),
+  );
 
   // ✅ Filter Logic
   const filteredTickets =
@@ -61,7 +44,7 @@ export default function Help() {
         <ScrollView showsVerticalScrollIndicator={false}>
           <View style={styles.conatiner2}>
             <ThemedText style={styles.titletext} variant="title">
-              Hi Victor!
+              Hi {profile.firstname || profile.name}!
             </ThemedText>
             <ThemedText style={styles.text} variant="body">
               Ask us anything or share your Review with us!
@@ -113,7 +96,7 @@ export default function Help() {
               <View style={styles.clockbox}>
                 <Image source={require('../assets/greenclock.png')} />
                 <ThemedText variant="body" style={styles.clocktext}>
-                  Under 5 minutes
+                  As soon as we can
                 </ThemedText>
               </View>
             </View>
@@ -175,32 +158,40 @@ export default function Help() {
 
                     <View style={styles.tickettimebox2}>
                       <ThemedText style={{ marginTop: 4, marginHorizontal: 4 }}>
-                        {ticket.time}
+                        {timeAgo(fromServerTime(ticket.updated_at))}
                       </ThemedText>
 
                       <View style={styles.timebar}></View>
 
                       <ThemedText style={{ marginTop: 4, marginHorizontal: 4 }}>
-                        {ticket.date}
+                        {fromServerTime(ticket.created_at).toLocaleDateString(
+                          'en-GB',
+                          { day: '2-digit', month: 'short', year: 'numeric' },
+                        )}
                       </ThemedText>
 
                       <View style={styles.timebar}></View>
 
                       <ThemedText style={{ marginTop: 4, marginHorizontal: 4 }}>
-                        {ticket.status}
+                        {ticket.status === 'open' ? 'Open' : 'Closed'}
                       </ThemedText>
                     </View>
                   </View>
 
                   <View style={styles.tickettimebox3}>
-                    <View style={styles.ticketviewbox}>
+                    <Pressable
+                      style={styles.ticketviewbox}
+                      onPress={() =>
+                        navigation.navigate('SupportChat', { ticket })
+                      }
+                    >
                       <ThemedText style={styles.ticketviewtext}>
                         View
                       </ThemedText>
                       <View>
                         <Icon name="chevron-right" size={12} color="#999999" />
                       </View>
-                    </View>
+                    </Pressable>
                   </View>
                 </View>
               ))

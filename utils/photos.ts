@@ -1,19 +1,31 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import ReactNativeBlobUtil from 'react-native-blob-util';
-import { launchImageLibrary } from 'react-native-image-picker';
+import {
+  ImagePickerResponse,
+  launchCamera,
+  launchImageLibrary,
+} from 'react-native-image-picker';
 
 export type PickedPhoto = { uri: string; fileName: string; type: string };
 
+// Anything below 1 makes the phone convert formats such as HEIC to JPEG,
+// which every phone can show.
+const OPTIONS = { mediaType: 'photo', quality: 0.9 } as const;
+
 /** Lets the user choose a photo; null when they cancel. */
 export async function pickPhoto(): Promise<PickedPhoto | null> {
-  const result = await launchImageLibrary({
-    mediaType: 'photo',
-    // Anything below 1 makes the phone convert formats such as HEIC to JPEG,
-    // which every phone can show.
-    quality: 0.9,
-    selectionLimit: 1,
-  });
+  return fromResult(
+    await launchImageLibrary({ ...OPTIONS, selectionLimit: 1 }),
+  );
+}
+
+/** Opens the phone's camera app; null when the user cancels. */
+export async function takePhoto(): Promise<PickedPhoto | null> {
+  return fromResult(await launchCamera(OPTIONS));
+}
+
+function fromResult(result: ImagePickerResponse): PickedPhoto | null {
   const asset = result.assets?.[0];
   if (result.didCancel || result.errorCode || !asset?.uri) return null;
   return {

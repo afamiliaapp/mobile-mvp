@@ -14,10 +14,13 @@ import ThemedText from '../components/ThemedText';
 import * as featuresService from '../services/featuresService';
 import { showSaveError } from '../utils/showSaveError';
 import { fromServerTime } from '../utils/dates';
+import { useUnread } from '../context/UnreadContext';
 
 export default function Notificationpage() {
   const [showMore, setShowMore] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
+
+  const { unread, setUnread, refreshUnread } = useUnread();
 
   useEffect(() => {
     featuresService
@@ -33,9 +36,10 @@ export default function Notificationpage() {
           is_read: item.is_read,
         }));
         setNotifications(mapped);
+        setUnread(res.unread_count);
       })
       .catch(err => console.error('Failed to load notifications', err));
-  }, []);
+  }, [setUnread]);
 
   const handleMarkRead = async (id: number) => {
     setNotifications(prev =>
@@ -43,11 +47,24 @@ export default function Notificationpage() {
     );
     try {
       await featuresService.markNotificationRead(id);
+      refreshUnread();
     } catch (err) {
       setNotifications(prev =>
         prev.map(n => (n.id === id ? { ...n, is_read: false } : n)),
       );
       showSaveError('Notification Not Updated', err);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    const previous = notifications;
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+    try {
+      await featuresService.markAllNotificationsRead();
+      setUnread(0);
+    } catch (err) {
+      setNotifications(previous);
+      showSaveError('Notifications Not Updated', err);
     }
   };
 
@@ -62,8 +79,13 @@ export default function Notificationpage() {
           Notification
         </ThemedText>
 
-        <View>
+        <View style={styles.topRow}>
           <BackButton />
+          {unread > 0 && (
+            <TouchableOpacity onPress={handleMarkAllRead}>
+              <ThemedText style={styles.markAll}>Mark all as read</ThemedText>
+            </TouchableOpacity>
+          )}
         </View>
 
         <ScrollView
@@ -74,10 +96,14 @@ export default function Notificationpage() {
             <TouchableOpacity
               key={item.id}
               style={styles.notificationbox2}
-              onPress={() => handleMarkRead(item.id)}
+              onPress={() => !item.is_read && handleMarkRead(item.id)}
               activeOpacity={0.8}
             >
-              <ThemedText variant="title" style={styles.title}>
+              <ThemedText
+                variant="title"
+                style={[styles.title, !item.is_read && styles.unreadTitle]}
+              >
+                {!item.is_read && <Text style={styles.unreadDot}>● </Text>}
                 {item.title}
               </ThemedText>
               <ThemedText style={styles.subtitle}>{item.subtitle}</ThemedText>
@@ -117,6 +143,23 @@ const styles = StyleSheet.create({
   notifytxt: {
     fontSize: 28,
     fontWeight: 700,
+  },
+
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  markAll: {
+    fontSize: 12,
+    fontWeight: 500,
+  },
+  unreadTitle: {
+    fontWeight: 700,
+  },
+  unreadDot: {
+    fontSize: 10,
+    color: '#ED0D0D',
   },
 
   notificationbox: {

@@ -1,21 +1,53 @@
 import {
-  Image,
+  Alert,
   Modal,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import React, { useState } from 'react';
+import React, { useContext, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AuthContext } from '../App';
+import * as authService from '../services/authService';
+import { showSaveError } from '../utils/showSaveError';
 
 export default function DeleteAccount() {
   const [ShowModalDeleteAcc, setShowModalDeleteAcc] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [password, setPassword] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const { logout } = useContext(AuthContext);
+
+  const handleDelete = async () => {
+    if (!checked || !password) {
+      Alert.alert(
+        'Delete Account',
+        'Confirm that you want to delete your account and enter your password.',
+      );
+      return;
+    }
+    setDeleting(true);
+    try {
+      await authService.deleteAccount(password);
+    } catch (e) {
+      setDeleting(false);
+      showSaveError('Account Not Deleted', e);
+      return;
+    }
+    await logout();
+    // Nothing of the deleted account stays on the phone.
+    await AsyncStorage.clear().catch(() => {});
+  };
+
   return (
     <View>
       <TouchableOpacity
         onPress={() => {
+          setChecked(false);
+          setPassword('');
           setShowModalDeleteAcc(true);
         }}
         style={styles.deletebox}
@@ -57,6 +89,16 @@ export default function DeleteAccount() {
                     Confirm that I want to delete my account
                   </Text>
                 </TouchableOpacity>
+
+                <TextInput
+                  placeholder="Enter your password"
+                  placeholderTextColor="#999999"
+                  secureTextEntry
+                  autoCapitalize="none"
+                  value={password}
+                  onChangeText={setPassword}
+                  style={styles.passwordInput}
+                />
               </View>
 
               <View style={styles.deletebox2}>
@@ -67,9 +109,15 @@ export default function DeleteAccount() {
                   <Text style={styles.cancelText}>Cancel</Text>
                 </TouchableOpacity>
 
-                <View style={styles.savebox}>
-                  <Text style={styles.saveboxtxt}>Delete</Text>
-                </View>
+                <TouchableOpacity
+                  style={styles.savebox}
+                  onPress={handleDelete}
+                  disabled={deleting}
+                >
+                  <Text style={styles.saveboxtxt}>
+                    {deleting ? 'Deleting...' : 'Delete'}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </ScrollView>
           </View>
@@ -186,6 +234,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 14,
+  },
+
+  passwordInput: {
+    height: 46,
+    borderWidth: 1,
+    borderColor: '#E2E8F9',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    color: '#1B1C1E',
   },
 
   radioOuter: {

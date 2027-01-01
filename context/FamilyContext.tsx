@@ -21,6 +21,8 @@ interface FamilyContextType {
   /** A member's current name; the fallback is for people who have left. */
   nameOf: (userId?: number | null, fallback?: string) => string;
   isManager: boolean;
+  /** Managers, mothers and fathers; the API decides the same way. */
+  isParent: boolean;
   spaceName: string;
   renameSpace: (name: string) => Promise<void>;
   refreshFamily: () => Promise<void>;
@@ -92,6 +94,11 @@ export const FamilyProvider = ({ children }: { children: React.ReactNode }) => {
         others: people.filter(p => p.userId !== myId),
         nameOf,
         isManager: members.some(m => m.user_id === myId && m.role === 'manager'),
+        isParent: members.some(
+          m =>
+            m.user_id === myId &&
+            /(^|\s)(manager|parent|father|mother)$/i.test(m.role.trim()),
+        ),
         spaceName,
         renameSpace,
         refreshFamily,

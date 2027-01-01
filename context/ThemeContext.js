@@ -1,7 +1,10 @@
 import React, { createContext, useEffect, useState } from 'react';
 import { Appearance } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const ThemeContext = createContext();
+
+const STORAGE_KEY = '@theme_mode';
 
 // Light mode colors
 const lightTheme = {
@@ -50,7 +53,19 @@ export const ThemeProvider = ({ children }) => {
   const changeTheme = mode => {
     setThemeMode(mode);
     applyTheme(mode);
+    AsyncStorage.setItem(STORAGE_KEY, mode).catch(() => {});
   };
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then(saved => {
+        if (saved === 'light' || saved === 'dark') {
+          setThemeMode(saved);
+          setTheme(saved === 'dark' ? darkTheme : lightTheme);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const sub = Appearance.addChangeListener(({ colorScheme }) => {

@@ -16,6 +16,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import React, { useContext } from 'react'; // 👈 add useContext
 import { AuthContext } from '../App'; //
+import { profileProgress } from '../utils/profileProgress';
 
 const { width } = Dimensions.get('window');
 
@@ -25,6 +26,8 @@ export default function Profile() {
   const navigation = useNavigation();
 
   const { logout, profile } = useContext(AuthContext);
+
+  const { done, total } = profileProgress(profile);
 
   const handleLogout = async () => {
     await AsyncStorage.removeItem('userToken');
@@ -52,12 +55,21 @@ export default function Profile() {
               <View>
                 <Text style={styles.nametitle}>{profile.name}</Text>
                 <Text style={styles.progresstitle}>Progress Indicator</Text>
-                <View style={styles.progressbar} />
+                <View style={styles.progressbar}>
+                  <View
+                    style={[
+                      styles.progressfill,
+                      { width: `${(done / total) * 100}%` },
+                    ]}
+                  />
+                </View>
               </View>
 
-              <View style={styles.verifybox}>
-                <Text style={styles.verifytext}>Verified</Text>
-              </View>
+              {profile.email_verified && (
+                <View style={styles.verifybox}>
+                  <Text style={styles.verifytext}>Verified</Text>
+                </View>
+              )}
             </View>
 
             <View>
@@ -290,6 +302,12 @@ const styles = StyleSheet.create({
     height: 7,
     width: 104,
     backgroundColor: '#F9F5FF',
+    borderRadius: 3,
+  },
+
+  progressfill: {
+    height: 7,
+    backgroundColor: '#34C759',
     borderRadius: 3,
   },
 

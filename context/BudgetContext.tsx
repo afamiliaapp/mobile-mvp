@@ -76,6 +76,8 @@ const withSavedReceipt = async (e: any) =>
 interface BudgetContextType {
   budgets: BudgetItem[];
   loading: boolean;
+  /** Why this member may not see the family's budgets, or empty. */
+  refused: string;
   addBudget: (name: string, total: number) => void;
   updateBudget: (item: BudgetItem) => void;
   deleteBudget: (id: string) => void;
@@ -87,6 +89,7 @@ const BudgetContext = createContext<BudgetContextType | undefined>(undefined);
 export const BudgetProvider = ({ children }: { children: React.ReactNode }) => {
   const [budgets, setBudgets] = useState<BudgetItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refused, setRefused] = useState('');
   const auth = useContext(AuthContext);
   const isAuthenticated = auth?.isAuthenticated;
 
@@ -95,9 +98,15 @@ export const BudgetProvider = ({ children }: { children: React.ReactNode }) => {
       const list = await domainService.getBudgets();
       const mapped = list.map(mapBackendBudget);
       setBudgets(mapped);
+      setRefused('');
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
     } catch (e) {
-      console.error('Failed to fetch budgets', e);
+      if ((e as any)?.status === 403) {
+        setBudgets([]); // also clears the copy kept on the phone
+        setRefused((e as any).message);
+      } else {
+        console.error('Failed to fetch budgets', e);
+      }
     } finally {
       setLoading(false);
     }
@@ -211,7 +220,7 @@ export const BudgetProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <BudgetContext.Provider
-      value={{ budgets, loading, addBudget, updateBudget, deleteBudget, refreshBudgets }}
+      value={{ budgets, loading, refused, addBudget, updateBudget, deleteBudget, refreshBudgets }}
     >
       {children}
     </BudgetContext.Provider>
