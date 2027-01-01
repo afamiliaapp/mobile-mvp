@@ -17,10 +17,10 @@ import BackButton from '../components/BackButton';
 import ThemedText from '../components/ThemedText';
 import Icon from 'react-native-vector-icons/Ionicons';
 import EmojiSelector from 'react-native-emoji-selector';
-import { launchImageLibrary } from 'react-native-image-picker';
 import * as featuresService from '../services/featuresService';
 import { showSaveError } from '../utils/showSaveError';
 import { resolveMediaUrl } from '../services/config';
+import { pickPhoto } from '../utils/photos';
 
 const { height } = Dimensions.get('window');
 const MESSAGE_BOX_HEIGHT = 100;
@@ -115,21 +115,31 @@ const SupportChat = () => {
     }
   };
 
-  const pickImage = () => {
-    launchImageLibrary({ mediaType: 'photo' }, response => {
-      if (response.didCancel || response.errorCode) return;
-      const newMessage = {
-        id: Date.now().toString(),
-        text: '',
-        image: response.assets[0].uri,
-        sender: 'user',
-      };
-      setMessages(prev => [...prev, newMessage]);
-      setTimeout(
-        () => flatListRef.current?.scrollToEnd({ animated: true }),
-        50,
+  const pickImage = async () => {
+    const photo = await pickPhoto();
+    if (!photo) return;
+    const tempId = Date.now().toString();
+    const newMessage = {
+      id: tempId,
+      text: '',
+      image: photo.uri,
+      sender: 'user',
+    };
+    setMessages(prev => [...prev, newMessage]);
+    setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+
+    try {
+      const saved = await featuresService.sendSupportMessage({
+        content: '',
+        media_url: await featuresService.uploadPhoto(photo),
+      });
+      setMessages(prev =>
+        prev.map(m => (m.id === tempId ? { ...m, id: String(saved.id) } : m)),
       );
-    });
+    } catch (err) {
+      setMessages(prev => prev.filter(m => m.id !== tempId));
+      showSaveError('Photo Not Sent', err);
+    }
   };
 
   const renderMessage = ({ item }) => (
@@ -139,7 +149,7 @@ const SupportChat = () => {
         item.sender === 'user' ? styles.userBubble : styles.supportBubble,
       ]}
     >
-      {item.text && (
+      {!!item.text && (
         <ThemedText
           style={[
             styles.messageText,

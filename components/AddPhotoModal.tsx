@@ -7,34 +7,35 @@ import {
   Modal,
   Pressable,
 } from 'react-native';
-import { launchImageLibrary } from 'react-native-image-picker';
 import { Picker } from '@react-native-picker/picker';
 import Icon from 'react-native-vector-icons/Feather';
+import { pickPhoto } from '../utils/photos';
+
+// Offered until the family has albums with these names
+const SUGGESTED_ALBUMS = ['Family', 'Work', 'Receipts', 'Other'];
 
 type Props = {
   isVisible: boolean;
+  albums: string[];
   onClose: () => void;
   onSave: (album: string, fileUri: string, fileName: string) => void;
 };
 
-const AddPhotoModal = ({ isVisible, onClose, onSave }: Props) => {
+const AddPhotoModal = ({ isVisible, albums, onClose, onSave }: Props) => {
   const [selectedAlbum, setSelectedAlbum] = useState('');
-  const [fileName, setFileName] = useState('receipt.png');
+  const [fileName, setFileName] = useState('No file selected');
   const [fileUri, setFileUri] = useState('');
 
-  const albums = ['Family', 'Work', 'Receipts', 'Other'];
+  const choices = [
+    ...albums,
+    ...SUGGESTED_ALBUMS.filter(name => !albums.includes(name)),
+  ];
 
-  const handleUpload = () => {
-    launchImageLibrary({ mediaType: 'photo', quality: 1 }, response => {
-      if (response.didCancel || response.errorCode) return;
-      const asset = response.assets?.[0];
-      if (asset) {
-        setFileUri(asset.uri ?? '');
-        setFileName(
-          asset.fileName ?? asset.uri?.split('/').pop() ?? 'photo.png',
-        );
-      }
-    });
+  const handleUpload = async () => {
+    const photo = await pickPhoto();
+    if (!photo) return;
+    setFileUri(photo.uri);
+    setFileName(photo.fileName);
   };
 
   const handleSave = () => {
@@ -52,7 +53,7 @@ const AddPhotoModal = ({ isVisible, onClose, onSave }: Props) => {
 
   const handleClose = () => {
     setSelectedAlbum('');
-    setFileName('receipt.png');
+    setFileName('No file selected');
     setFileUri('');
     onClose();
   };
@@ -80,7 +81,7 @@ const AddPhotoModal = ({ isVisible, onClose, onSave }: Props) => {
               dropdownIconColor="#8E8E93"
             >
               <Picker.Item label="Select album" value="" color="#8E8E93" />
-              {albums.map(album => (
+              {choices.map(album => (
                 <Picker.Item key={album} label={album} value={album} />
               ))}
             </Picker>

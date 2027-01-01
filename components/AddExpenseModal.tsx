@@ -15,8 +15,8 @@ import {
 import { useFamily } from '../context/FamilyContext';
 import Icon from 'react-native-vector-icons/Feather';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { launchImageLibrary } from 'react-native-image-picker';
 import { toIsoDate, fromIsoDate } from '../utils/dates';
+import { pickPhoto } from '../utils/photos';
 
 interface Props {
   isVisible: boolean;
@@ -98,30 +98,14 @@ const AddExpenseModal = ({
     }
     onSave({
       ...formData,
-      // Ensure we are passing a simple string if possible,
-      // or a clean object
-      receipt: formData.receipt ? { uri: formData.receipt.uri } : null,
       amount: parseFloat(formData.amount) || 0,
     });
     onClose();
   };
 
   const pickImage = async () => {
-    const result = await launchImageLibrary({
-      mediaType: 'photo',
-      quality: 0.7, // Lower quality slightly to keep AsyncStorage size small
-      includeBase64: false,
-    });
-
-    if (result.didCancel) return;
-
-    if (result.assets && result.assets.length > 0) {
-      const selectedImage = result.assets[0];
-      setFormData(prev => ({
-        ...prev,
-        receipt: selectedImage, // This contains uri, fileName, type, etc.
-      }));
-    }
+    const receipt = await pickPhoto();
+    if (receipt) setFormData(prev => ({ ...prev, receipt }));
   };
 
   const onDateChange = (event: any, selectedDate?: Date) => {

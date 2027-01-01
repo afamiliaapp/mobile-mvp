@@ -16,8 +16,6 @@ import {
   Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
-import { launchImageLibrary } from 'react-native-image-picker';
-import { CameraRoll } from '@react-native-camera-roll/camera-roll';
 import ThemedText from './ThemedText';
 import FamilyGroupInfo from '../components/FamilyGroupInfo';
 
@@ -29,6 +27,7 @@ import * as featuresService from '../services/featuresService';
 import { showSaveError } from '../utils/showSaveError';
 import { resolveMediaUrl } from '../services/config';
 import { fromServerTime } from '../utils/dates';
+import { pickPhoto, savePhoto } from '../utils/photos';
 
 const { width, height } = Dimensions.get('window');
 
@@ -43,6 +42,7 @@ export default function ChatRoom({ member, onBack }) {
   const [currentGroupName, setCurrentGroupName] = useState(
     member?.name || 'Family Group',
   );
+  const [groupImage, setGroupImage] = useState(member?.image || null);
 
   // 2. ADD CALL VISIBILITY STATES
   const [isVoiceCallVisible, setIsVoiceCallVisible] = useState(false);
@@ -75,7 +75,11 @@ export default function ChatRoom({ member, onBack }) {
       try {
         const list = await featuresService.getChatMessages(member.id);
         if (!active) return;
-        setMessages(list.map(mapBackendMessage));
+        // Keep messages that are still being sent.
+        setMessages(prev => [
+          ...list.map(mapBackendMessage),
+          ...prev.filter(m => m.status === 'sent'),
+        ]);
         await featuresService.markChatChannelRead(member.id);
       } catch (err) {
         console.error('Failed to load chat messages', err);
@@ -90,44 +94,44 @@ export default function ChatRoom({ member, onBack }) {
     };
   }, [member?.id, currentUserId]);
 
+  // A reload may already have brought in the message that was just sent.
+  const replacePending = (tempId: string, sent: any) =>
+    setMessages(prev => [
+      ...prev.filter(m => m.id !== tempId && m.id !== String(sent.id)),
+      mapBackendMessage(sent),
+    ]);
+
   const saveImage = async () => {
     try {
-      await CameraRoll.saveAsset(selectedImage, { type: 'photo' });
+      await savePhoto(selectedImage);
       Alert.alert('Success', 'Image saved to gallery!');
     } catch (error) {
-      Alert.alert('Error', 'Could not save image.');
+      showSaveError('Photo Not Saved', error);
     }
   };
 
-  const handlePickImage = () => {
-    const options = { mediaType: 'photo', quality: 1 } as const;
-    launchImageLibrary(options, async response => {
-      if (response.didCancel || response.errorMessage) return;
-      const source = response.assets[0];
-      const tempId = Date.now().toString();
-      const newMsg = {
-        id: tempId,
-        image: source.uri,
-        sender: 'me',
-        time: formatTime(),
-        status: 'sent',
-      };
-      setMessages(prev => [...prev, newMsg]);
-      if (member?.id) {
-        try {
-          const sent = await featuresService.sendChatMessage(member.id, {
-            content: '[Photo]',
-            media_url: source.uri,
-          });
-          setMessages(prev =>
-            prev.map(m => (m.id === tempId ? mapBackendMessage(sent) : m)),
-          );
-        } catch (err) {
-          setMessages(prev => prev.filter(m => m.id !== tempId));
-          showSaveError('Photo Not Sent', err);
-        }
-      }
-    });
+  const handlePickImage = async () => {
+    const photo = await pickPhoto();
+    if (!photo || !member?.id) return;
+    const tempId = Date.now().toString();
+    const newMsg = {
+      id: tempId,
+      image: photo.uri,
+      sender: 'me',
+      time: formatTime(),
+      status: 'sent',
+    };
+    setMessages(prev => [...prev, newMsg]);
+    try {
+      const sent = await featuresService.sendChatMessage(member.id, {
+        content: '[Photo]',
+        media_url: await featuresService.uploadPhoto(photo),
+      });
+      replacePending(tempId, sent);
+    } catch (err) {
+      setMessages(prev => prev.filter(m => m.id !== tempId));
+      showSaveError('Photo Not Sent', err);
+    }
   };
 
   const sendMessage = async () => {
@@ -147,9 +151,7 @@ export default function ChatRoom({ member, onBack }) {
     if (member?.id) {
       try {
         const sent = await featuresService.sendChatMessage(member.id, { content: text });
-        setMessages(prev =>
-          prev.map(m => (m.id === tempId ? mapBackendMessage(sent) : m)),
-        );
+        replacePending(tempId, sent);
       } catch (err) {
         setMessages(prev => prev.filter(m => m.id !== tempId));
         setInputText(current => current || text);
@@ -215,8 +217,8 @@ export default function ChatRoom({ member, onBack }) {
           <Icon name="chevron-left" size={28} color="#2C247A" />
         </Pressable>
         <View style={styles.profileContainer}>
-          {member?.image ? (
-            <Image source={{ uri: member.image }} style={styles.largeAvatar} />
+          {groupImage ? (
+            <Image source={{ uri: groupImage }} style={styles.largeAvatar} />
           ) : member?.group ? (
             // Empty placeholder for groups with no image
             <View style={[styles.largeAvatar, styles.groupAvatarPlaceholder]}>
@@ -324,6 +326,13 @@ export default function ChatRoom({ member, onBack }) {
         <FamilyGroupInfo
           groupName={currentGroupName}
           setGroupName={setCurrentGroupName} // Pass the setter
+          groupImage={groupImage}
+          setGroupImage={setGroupImage}
+          channelId={member?.id}
+          onLeft={() => {
+            setIsInfoVisible(false);
+            onBack();
+          }}
           onClose={() => setIsInfoVisible(false)}
         />
       </Modal>

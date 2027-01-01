@@ -1,4 +1,5 @@
 import { apiRequest } from './api';
+import type { PickedPhoto } from '../utils/photos';
 
 function buildQuery(params: Record<string, string | number | undefined>): string {
   const parts: string[] = [];
@@ -106,6 +107,43 @@ export async function markChatChannelRead(channelId: number | string, messageId?
     method: 'PATCH',
     body: messageId !== undefined ? { message_id: messageId } : {},
   });
+}
+
+export async function getChatChannel(channelId: number | string) {
+  return apiRequest(`/chat/channels/${channelId}`);
+}
+
+export async function updateChatChannel(
+  channelId: number | string,
+  payload: { name?: string; image_url?: string },
+) {
+  return apiRequest(`/chat/channels/${channelId}`, { method: 'PUT', body: payload });
+}
+
+export async function addChatMembers(channelId: number | string, userIds: number[]) {
+  return apiRequest(`/chat/channels/${channelId}/members`, {
+    method: 'POST',
+    body: { user_ids: userIds },
+  });
+}
+
+/** Removes someone from a group; your own id leaves it. */
+export async function removeChatMember(channelId: number | string, userId: number) {
+  return apiRequest<void>(`/chat/channels/${channelId}/members/${userId}`, {
+    method: 'DELETE',
+  });
+}
+
+/** Stores a photo on the server and returns its address there. */
+export async function uploadPhoto(photo: PickedPhoto): Promise<string> {
+  const formData = new FormData();
+  formData.append('file', {
+    uri: photo.uri,
+    name: photo.fileName,
+    type: photo.type,
+  } as any);
+  const saved = await apiRequest('/uploads/', { method: 'POST', body: formData });
+  return saved.url;
 }
 
 // --- Support ---

@@ -155,6 +155,10 @@ export async function createAlbum(payload: { name: string; description?: string 
   return apiRequest('/albums/', { method: 'POST', body: payload });
 }
 
+export async function renameAlbum(albumId: number | string, name: string) {
+  return apiRequest(`/albums/${albumId}`, { method: 'PUT', body: { name } });
+}
+
 export async function uploadAlbumPhoto(
   albumId: number | string,
   file: { uri: string; name?: string; type?: string },

@@ -10,6 +10,7 @@ import {
   Dimensions,
 } from 'react-native';
 import React, { useState, useEffect } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import AppContainer from '../components/AppContainer';
 import ChatBar from '../components/ChatBar';
 import ThemedText from '../components/ThemedText';
@@ -21,6 +22,7 @@ import * as featuresService from '../services/featuresService';
 import { showSaveError } from '../utils/showSaveError';
 import { FamilyPerson, useFamily } from '../context/FamilyContext';
 import { fromServerTime } from '../utils/dates';
+import { resolveMediaUrl } from '../services/config';
 
 const { height } = Dimensions.get('window');
 
@@ -28,6 +30,7 @@ const mapChannelToChat = (ch: any) => ({
   id: ch.id,
   name: ch.name,
   group: !ch.is_direct,
+  image: resolveMediaUrl(ch.image_url),
   text: ch.last_message?.content || 'No messages yet',
   time: ch.last_message?.created_at
     ? fromServerTime(ch.last_message.created_at).toLocaleTimeString([], {
@@ -61,10 +64,14 @@ export default function Chat() {
     }
   };
 
-  // 2. Load data on Mount
+  // 2. Keep the list and unread counts current while it is on screen
+  const isListVisible = useIsFocused() && !activeChat;
   useEffect(() => {
+    if (!isListVisible) return;
     loadChannels();
-  }, []);
+    const interval = setInterval(loadChannels, 10000);
+    return () => clearInterval(interval);
+  }, [isListVisible]);
 
   const handleCreateGroup = async groupData => {
     try {
@@ -191,7 +198,7 @@ export default function Chat() {
                       {chat.unread && (
                         <View style={styles.messagesbox5}>
                           <ThemedText style={styles.messagescounter}>
-                            1
+                            {chat.unreadCount > 99 ? '99+' : chat.unreadCount}
                           </ThemedText>
                         </View>
                       )}

@@ -15,10 +15,13 @@ jest.mock('react-native-image-picker', () => ({
 jest.mock('@react-native-camera-roll/camera-roll', () => ({
   CameraRoll: { saveAsset: jest.fn() },
 }));
-jest.mock('react-native-contacts', () => ({ getAll: jest.fn() }));
-jest.mock('react-native-permissions', () =>
-  require('react-native-permissions/mock'),
-);
+jest.mock('react-native-blob-util', () => ({
+  fs: {
+    dirs: { CacheDir: '/cache' },
+    unlink: jest.fn(() => Promise.resolve()),
+  },
+  config: jest.fn(),
+}));
 jest.mock('react-native-sound', () => {
   const Sound = jest.fn();
   Sound.setCategory = jest.fn();

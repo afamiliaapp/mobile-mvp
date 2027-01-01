@@ -3,6 +3,8 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthContext } from '../App';
 import * as domainService from '../services/domainService';
+import { uploadPhoto } from '../services/featuresService';
+import { resolveMediaUrl } from '../services/config';
 import { toIsoDate } from '../utils/dates';
 import { showSaveError } from '../utils/showSaveError';
 
@@ -40,6 +42,13 @@ const mapBackendBudget = (b: any): BudgetItem => {
       // Expenses saved before this was recorded count as paid by whoever added them.
       paidBy: e.payer?.name || e.creator?.name || 'Family',
       paidById: e.payer?.id ?? e.creator?.id,
+      receipt: e.receipt_url
+        ? {
+            url: e.receipt_url,
+            uri: resolveMediaUrl(e.receipt_url),
+            fileName: e.receipt_url.split('/').pop(),
+          }
+        : null,
     })),
   };
 };
@@ -55,7 +64,14 @@ const toExpensePayload = (e: any) => ({
   details: e.description,
   expense_time: e.time || undefined,
   paid_by: e.paidById,
+  receipt_url: e.receipt?.url,
 });
+
+/** Sends a newly chosen receipt photo first, so the expense can point to it. */
+const withSavedReceipt = async (e: any) =>
+  e.receipt && !e.receipt.url
+    ? { ...e, receipt: { ...e.receipt, url: await uploadPhoto(e.receipt) } }
+    : e;
 
 interface BudgetContextType {
   budgets: BudgetItem[];
@@ -139,7 +155,7 @@ export const BudgetProvider = ({ children }: { children: React.ReactNode }) => {
             const old = previous.expenses.find(
               (e: any) => String(e.id) === String(exp.id),
             );
-            const payload = toExpensePayload(exp);
+            const payload = toExpensePayload(await withSavedReceipt(exp));
             if (!old) {
               await domainService.createExpense(updated.id, payload);
             } else if (

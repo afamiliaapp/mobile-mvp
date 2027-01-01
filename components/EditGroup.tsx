@@ -13,22 +13,27 @@ import {
   Image,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
-import { launchImageLibrary } from 'react-native-image-picker';
+import { pickPhoto } from '../utils/photos';
 
 const EditGroup = ({ currentName, currentImage, onSave, onClose }) => {
   const [groupName, setGroupName] = useState(currentName || 'Family Group');
   const [groupImage, setGroupImage] = useState(currentImage || null);
 
-  const handlePickImage = () => {
-    launchImageLibrary({ mediaType: 'photo', quality: 1 }, response => {
-      if (response.didCancel || response.errorMessage) return;
-      const uri = response.assets[0].uri;
-      setGroupImage(uri);
-    });
+  const [photo, setPhoto] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handlePickImage = async () => {
+    const picked = await pickPhoto();
+    if (!picked) return;
+    setPhoto(picked);
+    setGroupImage(picked.uri);
   };
 
-  const handleSave = () => {
-    onSave({ name: groupName, image: groupImage }); // Pass both name & image back
+  const handleSave = async () => {
+    if (isSaving || !groupName.trim()) return;
+    setIsSaving(true);
+    await onSave({ name: groupName.trim(), photo }); // Pass both name & photo back
+    setIsSaving(false);
   };
 
   return (
