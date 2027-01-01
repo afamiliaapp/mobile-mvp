@@ -83,7 +83,7 @@ export default function MainLayout() {
       <Stack.Screen name="Info" component={withNav(Info)} />
       <Stack.Screen name="Expenses" component={withNav(Expenses)} />
       <Stack.Screen name="Photos" component={withNav(Photos)} />
-      <Stack.Screen name="Child control" component={withNav(Child)} />
+      <Stack.Screen name="ChildControl" component={withNav(Child)} />
       <Stack.Screen name="Meal" component={withNav(Meal)} />
       <Stack.Screen name="MealDetails" component={withNav(MealDetails)} />
       <Stack.Screen name="Logout" component={withNav(Logout)} />

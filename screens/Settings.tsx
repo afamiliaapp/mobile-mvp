@@ -5,8 +5,9 @@ import {
   Text,
   View,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
-import React, { useState, useContext } from 'react';
+import React, { useEffect, useState, useContext } from 'react';
 import SettingsBar from '../components/SettingsBar';
 import BackButton from '../components/BackButton';
 import EnableQuietHours from '../components/EnableQuietHours';
@@ -15,7 +16,9 @@ import AppContainer from '../components/AppContainer';
 import { ThemeContext } from '../context/ThemeContext';
 import ThemedText from '../components/ThemedText';
 import DeleteAccount from '../components/DeleteAccount';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFamily } from '../context/FamilyContext';
+import * as settingsService from '../services/settingsService';
+import { showSaveError } from '../utils/showSaveError';
 
 export default function Settings() {
   const [switches, setSwitches] = useState({
@@ -29,7 +32,69 @@ export default function Settings() {
     pushNotification: false,
     emailNotification: false,
   });
+  // Only managers may change what the family allows.
+  const [canEditFamily, setCanEditFamily] = useState(false);
+  const [mySettings, setMySettings] =
+    useState<settingsService.UserSettings | null>(null);
+  const [saving, setSaving] = useState(false);
+  const { refreshFamily } = useFamily();
   const { theme } = useContext(ThemeContext);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const [family, mine] = await Promise.all([
+          settingsService.getFamilySettings(),
+          settingsService.getMySettings(),
+        ]);
+        setSwitches({
+          financeAccess: family.children_view_finance,
+          guestPhotos: family.guests_view_photos,
+          guestMemories: family.relatives_upload_photos,
+          childrenChores: family.children_complete_chores,
+          parentApproval: family.approve_points,
+          showBirthdays: family.show_birthdays,
+          showRelationships: family.show_relationships,
+          pushNotification: mine.push_notifications,
+          emailNotification: mine.email_notifications,
+        });
+        setCanEditFamily(family.can_edit);
+        setMySettings(mine);
+      } catch (e) {
+        showSaveError('Settings Not Loaded', e);
+      }
+    };
+    load();
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      if (canEditFamily) {
+        await settingsService.saveFamilySettings({
+          children_view_finance: switches.financeAccess,
+          guests_view_photos: switches.guestPhotos,
+          relatives_upload_photos: switches.guestMemories,
+          children_complete_chores: switches.childrenChores,
+          approve_points: switches.parentApproval,
+          show_birthdays: switches.showBirthdays,
+          show_relationships: switches.showRelationships,
+        });
+      }
+      setMySettings(
+        await settingsService.saveMySettings({
+          push_notifications: switches.pushNotification,
+          email_notifications: switches.emailNotification,
+        }),
+      );
+      refreshFamily();
+      Alert.alert('Settings Saved', 'Your changes are now in use.');
+    } catch (e) {
+      showSaveError('Settings Not Saved', e);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <AppContainer>
@@ -58,6 +123,7 @@ export default function Settings() {
 
               <Switch
                 value={switches.financeAccess}
+                disabled={!canEditFamily}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, financeAccess: value }))
                 }
@@ -78,6 +144,7 @@ export default function Settings() {
 
               <Switch
                 value={switches.guestPhotos}
+                disabled={!canEditFamily}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, guestPhotos: value }))
                 }
@@ -91,6 +158,7 @@ export default function Settings() {
 
               <Switch
                 value={switches.guestMemories}
+                disabled={!canEditFamily}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, guestMemories: value }))
                 }
@@ -111,6 +179,7 @@ export default function Settings() {
 
               <Switch
                 value={switches.childrenChores}
+                disabled={!canEditFamily}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, childrenChores: value }))
                 }
@@ -124,6 +193,7 @@ export default function Settings() {
 
               <Switch
                 value={switches.parentApproval}
+                disabled={!canEditFamily}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, parentApproval: value }))
                 }
@@ -144,6 +214,7 @@ export default function Settings() {
 
               <Switch
                 value={switches.showBirthdays}
+                disabled={!canEditFamily}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, showBirthdays: value }))
                 }
@@ -157,6 +228,7 @@ export default function Settings() {
 
               <Switch
                 value={switches.showRelationships}
+                disabled={!canEditFamily}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, showRelationships: value }))
                 }
@@ -177,6 +249,7 @@ export default function Settings() {
 
               <Switch
                 value={switches.pushNotification}
+                disabled={!mySettings}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, pushNotification: value }))
                 }
@@ -188,13 +261,14 @@ export default function Settings() {
 
               <Switch
                 value={switches.emailNotification}
+                disabled={!mySettings}
                 onValueChange={value =>
                   setSwitches(prev => ({ ...prev, emailNotification: value }))
                 }
               />
             </View>
 
-            <EnableQuietHours />
+            <EnableQuietHours settings={mySettings} onSaved={setMySettings} />
           </View>
 
           {/**Security */}
@@ -209,9 +283,12 @@ export default function Settings() {
               </ThemedText>
 
               <Switch
-                value={switches.pushNotification}
-                onValueChange={value =>
-                  setSwitches(prev => ({ ...prev, pushNotification: value }))
+                value={false}
+                onValueChange={() =>
+                  Alert.alert(
+                    'Biometric Login',
+                    'Biometric login is not available yet.',
+                  )
                 }
               />
             </View>
@@ -223,9 +300,15 @@ export default function Settings() {
 
           <DeleteAccount />
 
-          <View style={styles.savebox}>
-            <ThemedText style={styles.savetext}>Save</ThemedText>
-          </View>
+          <TouchableOpacity
+            style={styles.savebox}
+            onPress={handleSave}
+            disabled={saving || !mySettings}
+          >
+            <ThemedText style={styles.savetext}>
+              {saving ? 'Saving...' : 'Save'}
+            </ThemedText>
+          </TouchableOpacity>
         </ScrollView>
       </View>
     </AppContainer>

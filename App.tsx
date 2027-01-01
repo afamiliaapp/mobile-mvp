@@ -19,6 +19,7 @@ import { ChoreProvider } from './context/ChoreContext';
 import { MealProvider } from './context/MealContext';
 import { BudgetProvider } from './context/BudgetContext';
 import { FamilyProvider } from './context/FamilyContext';
+import { UnreadProvider } from './context/UnreadContext';
 import FamilyInvitations from './components/FamilyInvitations';
 import { getAuthToken, setUnauthorizedHandler } from './services/api';
 import { resolveMediaUrl } from './services/config';
@@ -171,7 +172,9 @@ const App: React.FC = () => {
               <MenuProvider>
                 <MealProvider>
                   <ChoreProvider>
-                    <AppNavigator />
+                    <UnreadProvider>
+                      <AppNavigator />
+                    </UnreadProvider>
                     <FamilyInvitations />
                   </ChoreProvider>
                 </MealProvider>

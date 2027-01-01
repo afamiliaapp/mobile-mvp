@@ -26,7 +26,10 @@ const { height } = Dimensions.get('window');
 const MESSAGE_BOX_HEIGHT = 100;
 const EMOJI_HEIGHT = 250;
 
-const SupportChat = () => {
+const SupportChat = ({ route }: any) => {
+  // Opened from the ticket list; otherwise the open ticket, if there is one.
+  const ticket: featuresService.SupportTicket | undefined =
+    route?.params?.ticket;
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState<any[]>([]);
   const [showEmoji, setShowEmoji] = useState(false);
@@ -36,8 +39,10 @@ const SupportChat = () => {
   const emojiAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    featuresService
-      .getSupportMessages()
+    (ticket
+      ? featuresService.getTicketMessages(ticket.id)
+      : featuresService.getSupportMessages()
+    )
       .then(list => {
         setMessages(
           list.map((m: any) => ({
@@ -49,7 +54,7 @@ const SupportChat = () => {
         );
       })
       .catch(err => console.error('Failed to load support messages', err));
-  }, []);
+  }, [ticket]);
 
   useEffect(() => {
     const showSub = Keyboard.addListener('keyboardDidShow', e => {
@@ -208,27 +213,33 @@ const SupportChat = () => {
           </Animated.View>
         )}
 
-        <View style={styles.messagebox}>
-          <TouchableOpacity onPress={toggleEmojiPanel}>
-            <Icon name="happy-outline" size={24} color="#555" />
-          </TouchableOpacity>
+        {ticket?.status === 'closed' ? (
+          <ThemedText style={styles.closedNote}>
+            This ticket is closed. Send a new message from Help & Support.
+          </ThemedText>
+        ) : (
+          <View style={styles.messagebox}>
+            <TouchableOpacity onPress={toggleEmojiPanel}>
+              <Icon name="happy-outline" size={24} color="#555" />
+            </TouchableOpacity>
 
-          <TextInput
-            style={styles.input}
-            placeholder="Reply..."
-            value={message}
-            onChangeText={setMessage}
-            multiline
-          />
+            <TextInput
+              style={styles.input}
+              placeholder="Reply..."
+              value={message}
+              onChangeText={setMessage}
+              multiline
+            />
 
-          <TouchableOpacity onPress={pickImage} style={styles.picture}>
-            <Icon name="image-outline" size={24} color="#555" />
-          </TouchableOpacity>
+            <TouchableOpacity onPress={pickImage} style={styles.picture}>
+              <Icon name="image-outline" size={24} color="#555" />
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={handleSend}>
-            <Icon name="send" size={24} color="#4A90E2" />
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity onPress={handleSend}>
+              <Icon name="send" size={24} color="#4A90E2" />
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     </AppContainer>
   );
@@ -250,6 +261,11 @@ const styles = StyleSheet.create({
     right: 0,
   },
 
+  closedNote: {
+    textAlign: 'center',
+    fontSize: 12,
+    paddingVertical: 20,
+  },
   messagebox: {
     position: 'absolute',
     bottom: 0,

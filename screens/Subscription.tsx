@@ -7,14 +7,37 @@ import {
   View,
   Alert,
 } from 'react-native';
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import AppContainer from '../components/AppContainer';
 import SubscriptionPlanBar from '../components/SubscriptionPlanBar';
 import BackButton from '../components/BackButton';
 import ThemedText from '../components/ThemedText';
-import { PaystackWebView } from 'react-native-paystack-webview';
+import { PaystackProvider, usePaystack } from 'react-native-paystack-webview';
 import { AuthContext } from '../App';
 import * as domainService from '../services/domainService';
+import { fromServerTime } from '../utils/dates';
+import { showSaveError } from '../utils/showSaveError';
+
+/** Opens the payment page as soon as it is shown. */
+const StartPayment = ({ email, amount, onSuccess, onCancel }) => {
+  const { popup } = usePaystack();
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    popup.checkout({
+      email,
+      amount,
+      reference: `afamilia-${Date.now()}`,
+      onSuccess,
+      onCancel,
+      onError: onCancel,
+    });
+  }, [popup, email, amount, onSuccess, onCancel]);
+
+  return null;
+};
 
 export default function Subscription() {
   const auth = useContext(AuthContext);
@@ -25,6 +48,29 @@ export default function Subscription() {
   // ✅ Paystack states
   const [showPaystack, setShowPaystack] = useState(false);
   const [amount, setAmount] = useState(0);
+  const [plan, setPlan] = useState<domainService.CurrentPlan | null>(null);
+
+  useEffect(() => {
+    domainService
+      .getCurrentPlan()
+      .then(setPlan)
+      .catch(err => showSaveError('Plan Not Loaded', err));
+  }, []);
+
+  const isPremium = !!plan && plan.plan_type !== 'free';
+  // Paid plans are offered only when they can be paid for.
+  const canPay = !!plan?.paystack_public_key;
+
+  const handlePaid = async (res: any) => {
+    setShowPaystack(false);
+    try {
+      await domainService.verifySubscription({ reference: res.reference });
+      setPlan(await domainService.getCurrentPlan());
+      Alert.alert('Subscription Active', 'Your payment has been verified.');
+    } catch (err) {
+      showSaveError('Verification Failed', err);
+    }
+  };
 
   const plans = {
     monthly: [
@@ -62,8 +108,9 @@ export default function Subscription() {
     if (plan.price === 'Free Forever') return;
 
     const priceMap = {
-      '₦2,500 / month': 250000, // Paystack uses kobo
-      '₦25,000 / year': 2500000,
+      // In naira: the payment package turns this into kobo
+      '₦2,500 / month': 2500,
+      '₦25,000 / year': 25000,
     };
 
     setAmount(priceMap[plan.price]);
@@ -86,10 +133,20 @@ export default function Subscription() {
             <View style={styles.activePlanBox}>
               <View style={styles.activePlanBox2}>
                 <Text style={styles.activePlanText}>
-                  Next billing: October 26, 2025
+                  {isPremium && plan.expires_at
+                    ? `Premium until ${fromServerTime(
+                        plan.expires_at,
+                      ).toLocaleDateString([], {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })}`
+                    : 'Free plan'}
                 </Text>
                 <Text style={styles.activePlanText}>
-                  Enjoy unlimited family features and priority support.
+                  {isPremium
+                    ? 'Enjoy unlimited family features and priority support.'
+                    : 'Chores, calendar, chat and memories for your family.'}
                 </Text>
               </View>
 
@@ -104,8 +161,8 @@ export default function Subscription() {
             </View>
 
             {/* Billing Toggle */}
-            <View style={styles.billingSwitch}>
-              {['monthly', 'yearly'].map(type => (
+            <View style={canPay ? styles.billingSwitch : undefined}>
+              {(canPay ? ['monthly', 'yearly'] : []).map(type => (
                 <Pressable
                   key={type}
                   style={[
@@ -134,13 +191,16 @@ export default function Subscription() {
             </ThemedText>
 
             {/* Plans */}
-            {plans[billingType].map(plan => (
+            {plans[billingType]
+              .filter(item => canPay || item.id === 'free')
+              .map(item => (
               <PlanCard
-                key={plan.id}
-                plan={plan}
-                selected={selectedPlan === plan.id}
-                onSelect={() => setSelectedPlan(plan.id)}
-                onSubscribe={() => handleSubscribe(plan)}
+                key={item.id}
+                plan={item}
+                isPremium={isPremium}
+                selected={selectedPlan === item.id}
+                onSelect={() => setSelectedPlan(item.id)}
+                onSubscribe={() => handleSubscribe(item)}
               />
             ))}
           </ScrollView>
@@ -148,38 +208,21 @@ export default function Subscription() {
       </View>
 
       {/* ✅ PAYSTACK MODAL */}
-      {showPaystack && (
-        <PaystackWebView
-          paystackKey="pk_live_xxxxxxxxxxxxxxxxxxxxx"
-          amount={amount}
-          billingEmail={userEmail}
-          activityIndicatorColor="green"
-          onCancel={() => {
-            setShowPaystack(false);
-            console.log('Payment Cancelled');
-          }}
-          onSuccess={async (res: any) => {
-            setShowPaystack(false);
-            const reference =
-              res?.transactionRef?.reference ||
-              res?.data?.reference ||
-              res?.reference ||
-              `ref-${Date.now()}`;
-            try {
-              await domainService.verifySubscription({ reference });
-              Alert.alert('Subscription Active', 'Your payment has been verified.');
-            } catch (err: any) {
-              Alert.alert('Verification Failed', err?.message || 'Unable to verify payment.');
-            }
-          }}
-          autoStart={true}
-        />
+      {showPaystack && !!plan?.paystack_public_key && (
+        <PaystackProvider publicKey={plan.paystack_public_key} currency="NGN">
+          <StartPayment
+            email={userEmail}
+            amount={amount}
+            onCancel={() => setShowPaystack(false)}
+            onSuccess={handlePaid}
+          />
+        </PaystackProvider>
       )}
     </AppContainer>
   );
 }
 
-const PlanCard = ({ plan, selected, onSelect, onSubscribe }) => {
+const PlanCard = ({ plan, isPremium, selected, onSelect, onSubscribe }) => {
   return (
     <Pressable
       style={[styles.planCard, selected && styles.activePlanBorder]}
@@ -213,7 +256,13 @@ const PlanCard = ({ plan, selected, onSelect, onSubscribe }) => {
           }}
         >
           <ThemedText>
-            {plan.price === 'Free Forever' ? 'Current Plan' : 'Subscribe'}
+            {plan.price !== 'Free Forever'
+              ? isPremium
+                ? 'Renew'
+                : 'Subscribe'
+              : isPremium
+              ? 'Free Plan'
+              : 'Current Plan'}
           </ThemedText>
         </Pressable>
       )}
@@ -342,6 +391,7 @@ const styles = StyleSheet.create({
   },
   cardbox: {
     height: '90%',
+    flexShrink: 1,
     paddingBottom: 20,
   },
 });

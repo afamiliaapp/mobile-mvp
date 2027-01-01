@@ -1,4 +1,5 @@
 import {
+  Alert,
   Image,
   Modal,
   ScrollView,
@@ -8,10 +9,67 @@ import {
   View,
 } from 'react-native';
 import React, { useState } from 'react';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import ThemedText from './ThemedText';
+import * as settingsService from '../services/settingsService';
+import { showSaveError } from '../utils/showSaveError';
 
-export default function EnableQuietHours() {
+const toClock = (d: Date) =>
+  `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(
+    2,
+    '0',
+  )}`;
+
+const toDate = (clock: string) => {
+  const d = new Date();
+  const [hours, minutes] = clock.split(':').map(Number);
+  d.setHours(hours, minutes, 0, 0);
+  return d;
+};
+
+type Props = {
+  settings: settingsService.UserSettings | null;
+  onSaved: (settings: settingsService.UserSettings) => void;
+};
+
+export default function EnableQuietHours({ settings, onSaved }: Props) {
   const [ShowModalQuietHour, setShowModalQuietHour] = useState(false);
+  const [start, setStart] = useState<string | null>(null);
+  const [end, setEnd] = useState<string | null>(null);
+  const [picking, setPicking] = useState<'start' | 'end' | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const open = () => {
+    setStart(settings?.quiet_start ?? null);
+    setEnd(settings?.quiet_end ?? null);
+    setShowModalQuietHour(true);
+  };
+
+  const save = async (quiet_start: string | null, quiet_end: string | null) => {
+    setSaving(true);
+    try {
+      onSaved(
+        await settingsService.saveMySettings({
+          quiet_start,
+          quiet_end,
+          utc_offset_minutes: -new Date().getTimezoneOffset(),
+        }),
+      );
+      setShowModalQuietHour(false);
+    } catch (e) {
+      showSaveError('Quiet Hours Not Saved', e);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSave = () => {
+    if (!start || !end || start === end) {
+      Alert.alert('Quiet Hours', 'Choose a start time and a different end time.');
+      return;
+    }
+    save(start, end);
+  };
 
   return (
     <View>
@@ -19,9 +77,8 @@ export default function EnableQuietHours() {
         <ThemedText style={styles.subtitletxt}>Enable Quiet Hours</ThemedText>
 
         <TouchableOpacity
-          onPress={() => {
-            setShowModalQuietHour(true);
-          }}
+          onPress={open}
+          disabled={!settings}
         >
           <Image
             style={styles.editImg}
@@ -41,30 +98,67 @@ export default function EnableQuietHours() {
                 <View style={styles.timeselectorbox}>
                   <Text style={styles.timeselectorTitle}>Start Time</Text>
 
-                  <View style={styles.timeselectbox}>
+                  <TouchableOpacity
+                    style={styles.timeselectbox}
+                    onPress={() => setPicking('start')}
+                  >
                     <Text style={styles.timeselectorTitle2}>
-                      Select start time
+                      {start || 'Select start time'}
                     </Text>
 
                     <Image source={require('../assets/clock-01.png')} />
-                  </View>
+                  </TouchableOpacity>
                 </View>
 
                 <View>
-                  <Text style={styles.timeselectorTitle}>Start Time</Text>
+                  <Text style={styles.timeselectorTitle}>End Time</Text>
 
-                  <View style={styles.timeselectbox}>
+                  <TouchableOpacity
+                    style={styles.timeselectbox}
+                    onPress={() => setPicking('end')}
+                  >
                     <Text style={styles.timeselectorTitle2}>
-                      Select end time
+                      {end || 'Select end time'}
                     </Text>
 
                     <Image source={require('../assets/clock-01.png')} />
-                  </View>
+                  </TouchableOpacity>
                 </View>
 
-                <View style={styles.savebox}>
-                  <Text style={styles.saveboxtxt}>Save</Text>
-                </View>
+                {picking && (
+                  <DateTimePicker
+                    mode="time"
+                    is24Hour={true}
+                    value={toDate(
+                      (picking === 'start' ? start : end) || '22:00',
+                    )}
+                    onChange={(event, time) => {
+                      const which = picking;
+                      setPicking(null);
+                      if (event.type === 'dismissed' || !time) return;
+                      (which === 'start' ? setStart : setEnd)(toClock(time));
+                    }}
+                  />
+                )}
+
+                <TouchableOpacity
+                  style={styles.savebox}
+                  onPress={handleSave}
+                  disabled={saving}
+                >
+                  <Text style={styles.saveboxtxt}>
+                    {saving ? 'Saving...' : 'Save'}
+                  </Text>
+                </TouchableOpacity>
+
+                {settings?.quiet_start && (
+                  <TouchableOpacity
+                    onPress={() => save(null, null)}
+                    disabled={saving}
+                  >
+                    <Text style={styles.cancelText}>Turn off quiet hours</Text>
+                  </TouchableOpacity>
+                )}
 
                 <TouchableOpacity onPress={() => setShowModalQuietHour(false)}>
                   <Text style={styles.cancelText}>Cancel</Text>

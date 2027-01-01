@@ -10,6 +10,7 @@ import {
 import Icon from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useMenu } from '../context/Menucontex';
+import { FEATURES } from '../config/features';
 
 const { width, height } = Dimensions.get('window');
 
@@ -39,7 +40,7 @@ const ITEMS = [
     icon: 'coffee',
     route: 'Meal',
   },
-];
+].filter(item => item.id !== 'child-control' || FEATURES.childMode);
 
 // 3. Calculate Arc Positions (180 to 360 degrees)
 const GET_ARC_POSITIONS = (index, total) => {

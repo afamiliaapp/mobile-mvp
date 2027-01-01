@@ -3,6 +3,7 @@ import React, { useContext } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { ThemeContext } from '../context/ThemeContext';
 import ThemedText from './ThemedText';
+import UnreadDot from './UnreadDot';
 
 export default function SupportBar() {
   const navigation = useNavigation();
@@ -23,6 +24,7 @@ export default function SupportBar() {
             source={require('../assets/notificationbell.png')}
             style={[styles.bellicon, { tintColor: theme.icon }]} // dynamic icon color
           />
+          <UnreadDot />
         </TouchableOpacity>
       </View>
     </View>

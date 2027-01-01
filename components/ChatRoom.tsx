@@ -22,6 +22,7 @@ import FamilyGroupInfo from '../components/FamilyGroupInfo';
 // 1. IMPORT YOUR CALL SCREENS
 import CallScreen from './CallScreen';
 import VideoCallScreen from './VideoCallScreen';
+import { FEATURES } from '../config/features';
 import { AuthContext } from '../App';
 import * as featuresService from '../services/featuresService';
 import { showSaveError } from '../utils/showSaveError';
@@ -36,7 +37,7 @@ export default function ChatRoom({ member, onBack }) {
   const currentUserId = auth?.profile?.id;
   const [inputText, setInputText] = useState('');
   const [messages, setMessages] = useState<any[]>([]);
-  const [isTyping, setIsTyping] = useState(false);
+  const [isTyping] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
   const [isInfoVisible, setIsInfoVisible] = useState(false);
   const [currentGroupName, setCurrentGroupName] = useState(
@@ -234,29 +235,33 @@ export default function ChatRoom({ member, onBack }) {
           <ThemedText
             style={[styles.lastSeen, isTyping && styles.typingHeaderLabel]}
           >
-            {isTyping ? 'typing...' : 'online'}
+            {isTyping ? 'typing...' : ''}
           </ThemedText>
         </View>
 
         {/* 3. UPDATED ICONS WITH PRESSABLES */}
         <View style={styles.actionIcons}>
-          <Pressable onPress={() => setIsVideoCallVisible(true)}>
-            <Icon
-              name="video"
-              size={20}
-              color="#666"
-              style={{ marginRight: 25 }}
-            />
-          </Pressable>
+          {FEATURES.calls && (
+            <>
+              <Pressable onPress={() => setIsVideoCallVisible(true)}>
+                <Icon
+                  name="video"
+                  size={20}
+                  color="#666"
+                  style={{ marginRight: 25 }}
+                />
+              </Pressable>
 
-          <Pressable onPress={() => setIsVoiceCallVisible(true)}>
-            <Icon
-              name="phone"
-              size={20}
-              color="#666"
-              style={{ marginRight: 25 }}
-            />
-          </Pressable>
+              <Pressable onPress={() => setIsVoiceCallVisible(true)}>
+                <Icon
+                  name="phone"
+                  size={20}
+                  color="#666"
+                  style={{ marginRight: 25 }}
+                />
+              </Pressable>
+            </>
+          )}
 
           {/* 1. UPDATE INFO PRESSABLE */}
           <Pressable onPress={() => setIsInfoVisible(true)}>

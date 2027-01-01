@@ -1,6 +1,7 @@
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import React from 'react';
 import { useNavigation } from '@react-navigation/native';
+import UnreadDot from './UnreadDot';
 
 export default function EditProfileBar() {
   const navigation = useNavigation();
@@ -18,6 +19,7 @@ export default function EditProfileBar() {
             source={require('../assets/notificationbell.png')}
             style={styles.bellicon}
           />
+          <UnreadDot />
         </TouchableOpacity>
       </View>
     </View>
@@ -27,8 +29,6 @@ export default function EditProfileBar() {
 const styles = StyleSheet.create({
   continer: {
     height: 42,
-
-    flex: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

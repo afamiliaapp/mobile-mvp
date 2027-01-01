@@ -15,120 +15,12 @@ import ThemedText from '../components/ThemedText';
 import * as featuresService from '../services/featuresService';
 import { fromServerTime } from '../utils/dates';
 
-const recentActivities = [
-  {
-    id: 1,
-    title: 'Completed weekly chores',
-    time: '2 hours ago',
-    points: '+13 Points',
-  },
-  {
-    id: 2,
-    title: 'Finished reading challenge',
-    time: '5 hours ago',
-    points: '+20 Points',
-  },
-  {
-    id: 3,
-    title: 'Completed workout session',
-    time: '1 day ago',
-    points: '+15 Points',
-  },
-  {
-    id: 4,
-    title: 'Submitted assignment',
-    time: '2 days ago',
-    points: '+25 Points',
-  },
-  {
-    id: 5,
-    title: 'Daily login bonus',
-    time: '3 days ago',
-    points: '+5 Points',
-  },
-  {
-    id: 6,
-    title: 'Daily login bonus',
-    time: '3 days ago',
-    points: '+5 Points',
-  },
-  {
-    id: 7,
-    title: 'Daily login bonus',
-    time: '3 days ago',
-    points: '+5 Points',
-  },
-];
-
-const tiers = [
-  {
-    id: 1,
-    title: 'Tier 1: Getting Started',
-    points: 50,
-    requirements: [
-      'Upload 2 photos',
-      'Assign 3 chores',
-      'Create 1 family event',
-    ],
-    reward: 'Starter badge + 50 pts',
-  },
-  {
-    id: 2,
-    title: 'Tier 2: Active Family',
-    points: 100,
-    requirements: [
-      'Complete 5 chores',
-      'Upload 5 photos',
-      'Create 2 family events',
-    ],
-    reward: 'Bronze badge + 100 pts',
-  },
-  {
-    id: 3,
-    title: 'Tier 3: Connected Family',
-    points: 250,
-    requirements: [
-      'Host or attend 3 events',
-      'Upload 10 more photos/stories',
-      'Complete 10 chores as a family',
-      'Send 10 messages in group chat',
-    ],
-    reward: 'Reward: Heart badge + 250 pts',
-  },
-  {
-    id: 4,
-    title: 'Tier 4: Thriving Family',
-    points: 500,
-    requirements: [
-      'Upload 20 more photos/stories',
-      'Maintain a weekly streak (3 weeks) of chores',
-      'Add 1 recipe or family story',
-      'Earn at least 1 budget success (Finance)',
-    ],
-    reward: 'Gold badge + 500 pts',
-  },
-  {
-    id: 5,
-    title: 'Tier 5: Super Connected Family',
-    points: 1000,
-    requirements: [
-      'Upload 50+ photos/stories',
-      'Complete 50+ chores as a family',
-      'Reach 3+ months of activity streak',
-      'Participate in 10+ events',
-      'Create 3+ groups (extended family/friends)',
-    ],
-    reward: 'Platinum badge + 1000 pts',
-  },
-];
-
 export default function Rewards() {
   const [activeTab, setActiveTab] = useState('tier');
   // 'activity' or 'tier'
   const [summary, setSummary] = useState<any>(null);
   const [activities, setActivities] = useState<any[]>([]);
   const [tierList, setTierList] = useState<any[]>([]);
-  const [badges, setBadges] = useState<any[]>([]);
 
   const loadRewards = async () => {
     try {
@@ -147,16 +39,16 @@ export default function Rewards() {
           points: `${a.points >= 0 ? '+' : ''}${a.points} Points`,
         })),
       );
+      // The cheapest badge belongs to the first tier, and so on.
       setTierList(
-        tiersRes.map((t: any) => ({
-          id: t.id,
-          title: t.name,
-          points: t.min_points,
-          requirements: [`Reach ${t.min_points} family reward points`],
-          reward: `Unlock ${t.name} badge`,
+        tiersRes.map((tier: any, index: number) => ({
+          id: tier.id,
+          title: tier.name,
+          points: tier.min_points,
+          requirements: [`Reach ${tier.min_points} reward points`],
+          badge: badgesRes[index],
         })),
       );
-      setBadges(badgesRes);
     } catch (err) {
       console.error('Failed to load rewards', err);
     }
@@ -176,12 +68,38 @@ export default function Rewards() {
     }
   };
 
+  const confirmClaim = (badge: any) => {
+    if (displayPoints < badge.points_cost) {
+      Alert.alert(
+        badge.name,
+        `You need ${badge.points_cost - displayPoints} more points for this badge.`,
+      );
+      return;
+    }
+    Alert.alert(badge.name, `Spend ${badge.points_cost} points on this badge?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Claim', onPress: () => handleClaimBadge(badge.id) },
+    ]);
+  };
+
   const displayPoints = summary ? summary.user_points : 0;
   const currentTierOrder = summary?.current_tier?.sort_order ?? 1;
-  const totalTiers = tierList.length || tiers.length;
+  const totalTiers = tierList.length;
   const pointsToNext = summary?.points_to_next_tier ?? 0;
-  const displayedActivities = activities;
-  const displayedTiers = tierList.length > 0 ? tierList : tiers;
+  const tierStart = summary?.current_tier?.min_points ?? 0;
+  const tierEnd = summary?.next_tier?.min_points;
+  const progress =
+    !summary || tierEnd === undefined
+      ? summary
+        ? 100
+        : 0
+      : Math.min(
+          100,
+          Math.max(
+            0,
+            ((displayPoints - tierStart) / (tierEnd - tierStart)) * 100,
+          ),
+        );
 
   return (
     <AppContainer>
@@ -236,7 +154,9 @@ export default function Rewards() {
           </View>
 
           <View style={styles.progressbar}>
-            <View style={styles.progressbar2}></View>
+            <View
+              style={[styles.progressbar2, { width: `${progress}%` }]}
+            ></View>
           </View>
         </View>
 
@@ -278,7 +198,7 @@ export default function Rewards() {
             style={styles.recentscroll}
             showsVerticalScrollIndicator={false}
           >
-            {displayedActivities.map(item => (
+            {activities.map(item => (
               <View key={item.id} style={styles.recentsbox}>
                 <View style={styles.recentsbox1}>
                   <ThemedText variant="title">{item.title}</ThemedText>
@@ -298,17 +218,13 @@ export default function Rewards() {
             style={styles.progressscroll}
             showsVerticalScrollIndicator={false}
           >
-            {displayedTiers.map(tier => {
-              const matchingBadge = badges.find(b => b.tier_id === tier.id || b.points_cost <= displayPoints);
+            {tierList.map(tier => {
+              const { badge } = tier;
               return (
                 <Pressable
                   key={tier.id}
                   style={styles.progressbox2}
-                  onPress={() => {
-                    if (matchingBadge && !matchingBadge.claimed) {
-                      handleClaimBadge(matchingBadge.id);
-                    }
-                  }}
+                  onPress={() => badge && !badge.claimed && confirmClaim(badge)}
                 >
                   <ThemedText style={styles.tiertitle} variant="title">
                     {tier.title}
@@ -334,7 +250,14 @@ export default function Rewards() {
                       ))}
                     </View>
 
-                    <ThemedText>Reward: {tier.reward}</ThemedText>
+                    {badge && (
+                      <ThemedText>
+                        Reward: {badge.name}{' '}
+                        {badge.claimed
+                          ? '(claimed)'
+                          : `(tap to claim for ${badge.points_cost} points)`}
+                      </ThemedText>
+                    )}
                   </View>
                 </Pressable>
               );

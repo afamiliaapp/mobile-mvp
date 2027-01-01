@@ -58,6 +58,11 @@ export async function toggleChore(id: number | string) {
   return apiRequest(`/chores/${id}/toggle`, { method: 'PATCH' });
 }
 
+/** Award the points of a chore that is waiting for a parent. */
+export async function approveChore(id: number | string) {
+  return apiRequest(`/chores/${id}/approve`, { method: 'POST' });
+}
+
 export async function deleteChore(id: number | string) {
   return apiRequest<void>(`/chores/${id}`, { method: 'DELETE' });
 }
@@ -186,4 +191,15 @@ export async function deleteAlbumPhoto(albumId: number | string, photoId: number
 // --- Subscriptions ---
 export async function verifySubscription(payload: { reference: string; plan?: string }) {
   return apiRequest('/subscriptions/verify', { method: 'POST', body: payload });
+}
+
+export interface CurrentPlan {
+  plan_type: 'free' | 'premium_monthly' | 'premium_yearly';
+  expires_at: string | null;
+  /** Null while payments are not set up. */
+  paystack_public_key: string | null;
+}
+
+export async function getCurrentPlan() {
+  return apiRequest<CurrentPlan>('/subscriptions/current');
 }

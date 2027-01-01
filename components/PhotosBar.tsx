@@ -3,6 +3,7 @@ import React, { useContext } from 'react';
 import ThemedText from './ThemedText';
 import { useNavigation } from '@react-navigation/native';
 import { ThemeContext } from '../context/ThemeContext';
+import UnreadDot from './UnreadDot';
 
 export default function PhotosBar() {
   const navigation = useNavigation();
@@ -23,6 +24,7 @@ export default function PhotosBar() {
             source={require('../assets/notificationbell.png')}
             style={[styles.bellicon, { tintColor: theme.icon }]} // dynamic icon color
           />
+          <UnreadDot />
         </TouchableOpacity>
       </View>
     </View>
@@ -34,8 +36,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-
-    flex: 0,
   },
 
   title: {

@@ -27,3 +27,12 @@ export const WEEKDAYS = [
   'Friday',
   'Saturday',
 ];
+
+export function timeAgo(then: Date, now = new Date()): string {
+  const minutes = Math.floor((now.getTime() - then.getTime()) / 60000);
+  const say = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return say(minutes, 'minute');
+  if (minutes < 24 * 60) return say(Math.floor(minutes / 60), 'hour');
+  return say(Math.floor(minutes / (24 * 60)), 'day');
+}

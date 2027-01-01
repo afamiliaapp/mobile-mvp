@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   StyleSheet,
   SafeAreaView,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 
 import AppContainer from '../components/AppContainer';
@@ -24,8 +25,25 @@ const Expenses = () => {
   const [selectedBudgetId, setSelectedBudgetId] = useState<string | null>(null);
 
   // Pull everything we need from Context
-  const { budgets, loading, addBudget, updateBudget, deleteBudget } =
-    useBudgets();
+  const {
+    budgets,
+    loading,
+    refused,
+    addBudget,
+    updateBudget,
+    deleteBudget,
+    refreshBudgets,
+  } = useBudgets();
+
+  // A manager may have changed who can see the budgets.
+  useEffect(() => {
+    refreshBudgets();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (refused) Alert.alert('Expenses', refused);
+  }, [refused]);
 
   const toggleModal = () => setModalVisible(!isModalVisible);
 

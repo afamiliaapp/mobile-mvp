@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import PasswordInput from '../components/PasswordInput';
+import { FEATURES } from '../config/features';
 import { useNavigation } from '@react-navigation/native';
 import BackButton from '../components/BackButton';
 import { toIsoDate } from '../utils/dates';
@@ -384,20 +385,24 @@ const Signup = () => {
               </View>{' '}
             </TouchableOpacity>
 
-            <View style={styles.border}>
-              <View style={styles.borderline}></View>
-              <Text style={styles.borderText}>Or</Text>
-              <View style={styles.borderline}></View>
-            </View>
+            {FEATURES.googleSignIn && (
+              <>
+                <View style={styles.border}>
+                  <View style={styles.borderline}></View>
+                  <Text style={styles.borderText}>Or</Text>
+                  <View style={styles.borderline}></View>
+                </View>
 
-            <View style={styles.GoogleSignin}>
-              <Image
-                source={require('../assets/SignIngoogle.png')}
-                style={{ width: 18, height: 18 }}
-              />
+                <View style={styles.GoogleSignin}>
+                  <Image
+                    source={require('../assets/SignIngoogle.png')}
+                    style={{ width: 18, height: 18 }}
+                  />
 
-              <Text style={styles.GoogleSigninText}>Continue with Google</Text>
-            </View>
+                  <Text style={styles.GoogleSigninText}>Continue with Google</Text>
+                </View>
+              </>
+            )}
           </View>
 
           {/** SIGN UP */}

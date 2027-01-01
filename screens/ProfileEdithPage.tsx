@@ -11,7 +11,7 @@ import {
   ScrollView,
 } from 'react-native';
 import React, { useState } from 'react';
-import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
+import { pickPhoto, takePhoto } from '../utils/photos';
 
 import EditProfileBar from '../components/EditProfileBar';
 import BackButton from '../components/BackButton';
@@ -23,6 +23,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useContext } from 'react';
 import { AuthContext } from '../App';
 import * as authService from '../services/authService';
+import { profileProgress } from '../utils/profileProgress';
 
 // Example country list (expand as needed)
 const countries = [
@@ -96,6 +97,8 @@ export default function ProfileEdithPage() {
   const [showPicker, setShowPicker] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const progress = profileProgress(profile);
   const [saving, setSaving] = useState(false);
 
   const navigation = useNavigation();
@@ -111,6 +114,14 @@ export default function ProfileEdithPage() {
 
   // 4. Add the handleSave function inside the component
   const handleSave = async () => {
+    if (newPassword && newPassword.length < 6) {
+      Alert.alert('Password', 'Use at least 6 characters.');
+      return;
+    }
+    if (newPassword && !currentPassword) {
+      Alert.alert('Password', 'Enter your current password to change it.');
+      return;
+    }
     setSaving(true);
     try {
       const trimmed = name.trim();
@@ -129,6 +140,10 @@ export default function ProfileEdithPage() {
 
       if (selectedImageAsset) {
         await authService.uploadAvatar(selectedImageAsset);
+      }
+
+      if (newPassword) {
+        await authService.changePassword(currentPassword, newPassword);
       }
 
       if (refreshProfile) {
@@ -168,57 +183,23 @@ export default function ProfileEdithPage() {
       'Upload Photo',
       'Choose an option',
       [
-        { text: 'Camera', onPress: openCamera },
-        { text: 'Gallery', onPress: openGallery },
+        { text: 'Camera', onPress: () => choose(takePhoto) },
+        { text: 'Gallery', onPress: () => choose(pickPhoto) },
         { text: 'Cancel', style: 'cancel' },
       ],
       { cancelable: true },
     );
   };
 
-  const openCamera = async () => {
-    launchCamera(
-      {
-        mediaType: 'photo',
-        quality: 1,
-        cameraType: 'back',
-        saveToPhotos: true,
-      },
-      response => {
-        if (response.didCancel || response.errorCode) return;
-        const asset = response.assets?.[0];
-        if (asset?.uri) {
-          setSelectedImage(asset.uri);
-          setSelectedImageAsset({
-            uri: asset.uri,
-            name: asset.fileName || 'avatar.jpg',
-            type: asset.type || 'image/jpeg',
-          });
-        }
-      },
-    );
-  };
-
-  const openGallery = async () => {
-    launchImageLibrary(
-      {
-        mediaType: 'photo',
-        quality: 1,
-        selectionLimit: 1,
-      },
-      response => {
-        if (response.didCancel || response.errorCode) return;
-        const asset = response.assets?.[0];
-        if (asset?.uri) {
-          setSelectedImage(asset.uri);
-          setSelectedImageAsset({
-            uri: asset.uri,
-            name: asset.fileName || 'avatar.jpg',
-            type: asset.type || 'image/jpeg',
-          });
-        }
-      },
-    );
+  const choose = async (getPhoto: typeof pickPhoto) => {
+    const photo = await getPhoto();
+    if (!photo) return;
+    setSelectedImage(photo.uri);
+    setSelectedImageAsset({
+      uri: photo.uri,
+      name: photo.fileName,
+      type: photo.type,
+    });
   };
 
   return (
@@ -250,14 +231,19 @@ export default function ProfileEdithPage() {
               </View>
             </TouchableOpacity>
           </View>
-          <View style={styles.profileverify}>
-            <Text>Verified</Text>
-          </View>
+          {profile?.email_verified && (
+            <View style={styles.profileverify}>
+              <Text>Verified</Text>
+            </View>
+          )}
 
-          <Text style={styles.progress}>Progress (2/5)</Text>
+          <Text style={styles.progress}>
+            Progress ({progress.done}/{progress.total})
+          </Text>
         </View>
 
-        <View style={styles.formbox}>
+        {/* 89 more for the current password field */}
+        <View style={[styles.formbox, newPassword ? { height: 627 } : null]}>
           {/**FULL NAME  INPUT */}
           <View style={styles.inputbox1}>
             <Text style={styles.inputtext1}>Full name</Text>
@@ -476,6 +462,28 @@ export default function ProfileEdithPage() {
               onChange={setNewPassword}
             />
           </View>
+
+          {/** ASKED FOR ONLY WHEN THE PASSWORD CHANGES */}
+          {newPassword ? (
+            <View style={styles.inputbox1}>
+              <Text style={styles.inputtext1}>Current password</Text>
+
+              <TextInput
+                placeholder="Enter current password"
+                secureTextEntry
+                autoCapitalize="none"
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+                style={{
+                  height: 46,
+                  borderWidth: 1,
+                  borderColor: '#E2E8F9',
+                  borderRadius: 10,
+                  paddingHorizontal: 14,
+                }}
+              />
+            </View>
+          ) : null}
         </View>
 
         <TouchableOpacity
