@@ -10,60 +10,16 @@ import {
   Dimensions,
   FlatList,
   Image,
-  ActivityIndicator,
-  Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
-import Contacts from 'react-native-contacts';
-import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 
 const { height } = Dimensions.get('window');
 
-const AddGroupMembers = ({ onSave, onAddMembers }) => {
+const AddGroupMembers = ({ onSave, onAddMembers, people }) => {
   const [selectedMembers, setSelectedMembers] = useState([]);
-  const [contacts, setContacts] = useState([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isLoadingContacts, setIsLoadingContacts] = useState(false);
-  const [permissionDenied, setPermissionDenied] = useState(false);
 
-  const loadContacts = async () => {
-    setIsLoadingContacts(true);
-    try {
-      const permission =
-        Platform.OS === 'android'
-          ? PERMISSIONS.ANDROID.READ_CONTACTS
-          : PERMISSIONS.IOS.CONTACTS;
-
-      const result = await request(permission);
-
-      if (result === RESULTS.GRANTED) {
-        const allContacts = await Contacts.getAll();
-        const formatted = allContacts
-          .filter(c => c.givenName) // skip contacts with no name
-          .map(c => ({
-            id: c.recordID,
-            name: `${c.givenName} ${c.familyName || ''}`.trim(),
-            phone: c.phoneNumbers?.[0]?.number || '',
-            avatar: c.thumbnailPath || null,
-          }));
-        setContacts(formatted);
-        setPermissionDenied(false);
-      } else {
-        setPermissionDenied(true);
-      }
-    } catch (e) {
-      console.error('Failed to load contacts', e);
-    } finally {
-      setIsLoadingContacts(false);
-    }
-  };
-
-  const toggleDropdown = () => {
-    if (!isDropdownOpen && contacts.length === 0) {
-      loadContacts();
-    }
-    setIsDropdownOpen(prev => !prev);
-  };
+  const toggleDropdown = () => setIsDropdownOpen(prev => !prev);
 
   const selectContact = contact => {
     // Avoid duplicates
@@ -85,8 +41,8 @@ const AddGroupMembers = ({ onSave, onAddMembers }) => {
     onSave();
   };
 
-  // Contacts not yet selected
-  const availableContacts = contacts.filter(
+  // Family members not yet selected
+  const availableContacts = people.filter(
     c => !selectedMembers.some(m => m.id === c.id),
   );
 
@@ -123,21 +79,11 @@ const AddGroupMembers = ({ onSave, onAddMembers }) => {
           {/* DROPDOWN LIST */}
           {isDropdownOpen && (
             <View style={styles.dropdown}>
-              {isLoadingContacts ? (
+              {availableContacts.length === 0 ? (
                 <View style={styles.dropdownCenter}>
-                  <ActivityIndicator color="#2C247A" />
-                  <Text style={styles.dropdownHint}>Loading contacts...</Text>
-                </View>
-              ) : permissionDenied ? (
-                <View style={styles.dropdownCenter}>
-                  <Icon name="lock" size={24} color="#ccc" />
                   <Text style={styles.dropdownHint}>
-                    Contacts permission denied
+                    Everyone is already in this group
                   </Text>
-                </View>
-              ) : availableContacts.length === 0 ? (
-                <View style={styles.dropdownCenter}>
-                  <Text style={styles.dropdownHint}>No contacts available</Text>
                 </View>
               ) : (
                 <FlatList
@@ -164,9 +110,6 @@ const AddGroupMembers = ({ onSave, onAddMembers }) => {
                       )}
                       <View style={styles.contactInfo}>
                         <Text style={styles.contactName}>{item.name}</Text>
-                        {item.phone ? (
-                          <Text style={styles.contactPhone}>{item.phone}</Text>
-                        ) : null}
                       </View>
                       <Icon name="plus-circle" size={18} color="#2C247A" />
                     </TouchableOpacity>
@@ -299,7 +242,6 @@ const styles = StyleSheet.create({
   contactInitial: { fontSize: 16, fontWeight: '700', color: '#2C247A' },
   contactInfo: { flex: 1 },
   contactName: { fontSize: 14, fontWeight: '600', color: '#1C1C1E' },
-  contactPhone: { fontSize: 12, color: '#8E8E93', marginTop: 1 },
 
   // Chips
   chipsContainer: {

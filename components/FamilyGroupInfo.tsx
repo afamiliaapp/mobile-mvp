@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -15,36 +15,111 @@ import {
 import Icon from 'react-native-vector-icons/Feather';
 import AddGroupMembers from '../components/AddGroupMembers';
 import EditGroup from '../components/EditGroup';
+import ConfirmationModal from '../components/ConfirmationModal';
+import { AuthContext } from '../App';
+import { useFamily } from '../context/FamilyContext';
+import * as featuresService from '../services/featuresService';
+import { resolveMediaUrl } from '../services/config';
+import { showSaveError } from '../utils/showSaveError';
 
 const FamilyGroupInfo = ({
   groupName,
   setGroupName,
   groupImage,
   setGroupImage,
+  channelId,
+  onLeft,
   onClose,
 }: any) => {
-  // ✅ members state lives INSIDE the component
-  const [members, setMembers] = useState(
-    Array.from({ length: 6 }, (_, index) => ({
-      id: String(index + 1),
-      name: [
-        'Milendra',
-        'John Doe',
-        'Sarah Connor',
-        'David Lee',
-        'Amaka Obi',
-        'Tunde Bello',
-      ][index],
-      avatar: null,
-    })),
-  );
+  const [channel, setChannel] = useState<any>(null);
+  const [memberToRemove, setMemberToRemove] = useState<any>(null);
+  const [isLeaveVisible, setIsLeaveVisible] = useState(false);
+  const myId = useContext(AuthContext)?.profile?.id;
+  const { members: family, nameOf, people } = useFamily();
+
+  useEffect(() => {
+    featuresService
+      .getChatChannel(channelId)
+      .then(setChannel)
+      .catch(err => showSaveError('Group Not Loaded', err));
+  }, [channelId]);
+
+  const members = (channel?.members || []).map((m: any) => ({
+    id: String(m.id),
+    userId: m.id,
+    name: nameOf(m.id, m.name),
+    avatar: resolveMediaUrl(m.avatar_url),
+  }));
+
+  const notInGroup = people
+    .filter(p => !members.some((m: any) => m.userId === p.userId))
+    .map(p => ({
+      id: String(p.userId),
+      userId: p.userId,
+      name: p.name,
+      avatar: resolveMediaUrl(
+        family.find(m => m.user_id === p.userId)?.user?.avatar_url,
+      ),
+    }));
+
+  const addMembers = async (added: any[]) => {
+    try {
+      setChannel(
+        await featuresService.addChatMembers(
+          channelId,
+          added.map(m => m.userId),
+        ),
+      );
+    } catch (err) {
+      showSaveError('Members Not Added', err);
+    }
+  };
+
+  const removeMember = async () => {
+    const { userId } = memberToRemove;
+    setMemberToRemove(null);
+    try {
+      await featuresService.removeChatMember(channelId, userId);
+      setChannel((prev: any) => ({
+        ...prev,
+        members: prev.members.filter((m: any) => m.id !== userId),
+      }));
+    } catch (err) {
+      showSaveError('Member Not Removed', err);
+    }
+  };
+
+  const leaveGroup = async () => {
+    setIsLeaveVisible(false);
+    try {
+      await featuresService.removeChatMember(channelId, myId as number);
+      onLeft();
+    } catch (err) {
+      showSaveError('You Are Still in the Group', err);
+    }
+  };
+
+  const saveGroup = async ({ name, photo }: any) => {
+    try {
+      const saved = await featuresService.updateChatChannel(channelId, {
+        name,
+        image_url: photo ? await featuresService.uploadPhoto(photo) : undefined,
+      });
+      setChannel(saved);
+      setGroupName(saved.name);
+      setGroupImage(resolveMediaUrl(saved.image_url));
+      setIsEditModalVisible(false);
+    } catch (err) {
+      showSaveError('Group Not Saved', err);
+    }
+  };
 
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredMembers = members.filter(m =>
+  const filteredMembers = members.filter((m: any) =>
     m.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
@@ -59,9 +134,14 @@ const FamilyGroupInfo = ({
         style={styles.avatar}
       />
       <Text style={styles.memberName}>{item.name}</Text>
-      <TouchableOpacity style={styles.deleteButton}>
-        <Icon name="trash-2" size={20} color="#FF3B30" />
-      </TouchableOpacity>
+      {channel?.can_remove_members && item.userId !== myId && (
+        <TouchableOpacity
+          style={styles.deleteButton}
+          onPress={() => setMemberToRemove(item)}
+        >
+          <Icon name="trash-2" size={20} color="#FF3B30" />
+        </TouchableOpacity>
+      )}
     </View>
   );
 
@@ -90,34 +170,39 @@ const FamilyGroupInfo = ({
           <Text style={styles.memberCount}>({members.length} Members)</Text>
         </View>
 
-        <View style={styles.actionButtons}>
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => setIsAddModalVisible(true)}
-          >
-            <View style={styles.iconCircle}>
-              <Icon name="plus" size={22} color="#2C247A" />
-            </View>
-            <Text style={styles.iconLabel}>Add</Text>
-          </TouchableOpacity>
+        {!channel?.is_direct && (
+          <View style={styles.actionButtons}>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setIsAddModalVisible(true)}
+            >
+              <View style={styles.iconCircle}>
+                <Icon name="plus" size={22} color="#2C247A" />
+              </View>
+              <Text style={styles.iconLabel}>Add</Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => setIsEditModalVisible(true)}
-          >
-            <View style={styles.iconCircle}>
-              <Icon name="edit-2" size={20} color="#2C247A" />
-            </View>
-            <Text style={styles.iconLabel}>Edit</Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setIsEditModalVisible(true)}
+            >
+              <View style={styles.iconCircle}>
+                <Icon name="edit-2" size={20} color="#2C247A" />
+              </View>
+              <Text style={styles.iconLabel}>Edit</Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity style={styles.iconButton}>
-            <View style={[styles.iconCircle, { backgroundColor: '#FFE5E5' }]}>
-              <Icon name="log-out" size={20} color="#FF3B30" />
-            </View>
-            <Text style={[styles.iconLabel, { color: '#FF3B30' }]}>Leave</Text>
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={() => setIsLeaveVisible(true)}
+            >
+              <View style={[styles.iconCircle, { backgroundColor: '#FFE5E5' }]}>
+                <Icon name="log-out" size={20} color="#FF3B30" />
+              </View>
+              <Text style={[styles.iconLabel, { color: '#FF3B30' }]}>Leave</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       {/* SECTION HEADER WITH SEARCH TOGGLE */}
@@ -195,10 +280,8 @@ const FamilyGroupInfo = ({
       >
         <AddGroupMembers
           onSave={() => setIsAddModalVisible(false)}
-          onAddMembers={newMembers => {
-            setMembers(prev => [...prev, ...newMembers]);
-            setIsAddModalVisible(false);
-          }}
+          onAddMembers={addMembers}
+          people={notInGroup}
         />
       </Modal>
 
@@ -207,14 +290,27 @@ const FamilyGroupInfo = ({
         <EditGroup
           currentName={groupName}
           currentImage={groupImage}
-          onSave={({ name, image }) => {
-            if (typeof setGroupName === 'function') setGroupName(name);
-            if (typeof setGroupImage === 'function') setGroupImage(image);
-            setIsEditModalVisible(false);
-          }}
+          onSave={saveGroup}
           onClose={() => setIsEditModalVisible(false)}
         />
       </Modal>
+
+      <ConfirmationModal
+        visible={!!memberToRemove}
+        onClose={() => setMemberToRemove(null)}
+        onConfirm={removeMember}
+        title="Remove member"
+        subtitle={`Remove ${memberToRemove?.name} from this group?`}
+        confirmLabel="Remove"
+      />
+      <ConfirmationModal
+        visible={isLeaveVisible}
+        onClose={() => setIsLeaveVisible(false)}
+        onConfirm={leaveGroup}
+        title="Leave group"
+        subtitle="You will no longer see this group or its messages."
+        confirmLabel="Leave"
+      />
     </SafeAreaView>
   );
 };

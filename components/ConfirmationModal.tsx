@@ -15,6 +15,7 @@ interface ConfirmationModalProps {
   onConfirm: () => void;
   title: string;
   subtitle: string;
+  confirmLabel?: string;
 }
 
 const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
@@ -23,6 +24,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   onConfirm,
   title,
   subtitle,
+  confirmLabel = 'Delete',
 }) => {
   return (
     <Modal
@@ -59,7 +61,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               onPress={onConfirm}
               activeOpacity={0.8}
             >
-              <Text style={styles.deleteButtonText}>Delete</Text>
+              <Text style={styles.deleteButtonText}>{confirmLabel}</Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -16,10 +16,12 @@ import PhotosBar from '../components/PhotosBar';
 import AddPhotoModal from '../components/AddPhotoModal';
 import AppContainer from '../components/AppContainer';
 import AlbumDetail from '../components/AlbumDetail';
+import RenameAlbumModal from '../components/RenameAlbumModal';
 import * as domainService from '../services/domainService';
 import { showSaveError } from '../utils/showSaveError';
 import { resolveMediaUrl } from '../services/config';
 import { fromServerTime } from '../utils/dates';
+import { savePhoto } from '../utils/photos';
 
 type PhotoItem = {
   id: string;
@@ -43,6 +45,8 @@ const Photos = () => {
   const [selectedAlbumName, setSelectedAlbumName] = useState<string | null>(
     null,
   );
+
+  const [isRenameVisible, setIsRenameVisible] = useState(false);
 
   const loadAlbums = async () => {
     try {
@@ -134,6 +138,36 @@ const Photos = () => {
     }
   };
 
+  const handleDownloadPhotos = async (ids: string[]) => {
+    let saved = 0;
+    try {
+      for (const photo of photos.filter(p => ids.includes(p.id))) {
+        await savePhoto(photo.uri);
+        saved += 1;
+      }
+      Alert.alert(
+        'Success',
+        saved === 1 ? 'Photo saved to gallery!' : `${saved} photos saved to gallery!`,
+      );
+    } catch (err) {
+      showSaveError(
+        saved ? `Only ${saved} of ${ids.length} Photos Saved` : 'Photos Not Saved',
+        err,
+      );
+    }
+  };
+
+  const handleRenameAlbum = async (name: string) => {
+    if (!selectedAlbumName) return;
+    try {
+      await domainService.renameAlbum(albumsMap[selectedAlbumName], name);
+      await loadAlbums();
+      setSelectedAlbumName(name);
+    } catch (err) {
+      showSaveError('Album Not Renamed', err);
+    }
+  };
+
   const displayData = useMemo(() => {
     const filteredPhotos = photos.filter(p =>
       p.album.toLowerCase().includes(searchQuery.toLowerCase()),
@@ -182,6 +216,8 @@ const Photos = () => {
           albumName={selectedAlbumName}
           photos={albumPhotos}
           onBack={() => setSelectedAlbumName(null)}
+          onEdit={() => setIsRenameVisible(true)}
+          onDownloadSelected={handleDownloadPhotos}
           onDeleteSelected={handleDeletePhotos}
           onDeleteAlbum={async () => {
             const previous = photos;
@@ -195,9 +231,17 @@ const Photos = () => {
                 setPhotos(previous);
                 showSaveError('Album Not Deleted', err);
               }
+              await loadAlbums();
             }
           }}
         />
+        {isRenameVisible && (
+          <RenameAlbumModal
+            currentName={selectedAlbumName}
+            onClose={() => setIsRenameVisible(false)}
+            onSave={handleRenameAlbum}
+          />
+        )}
       </AppContainer>
     );
   }
@@ -296,6 +340,7 @@ const Photos = () => {
 
       <AddPhotoModal
         isVisible={isModalVisible}
+        albums={Object.keys(albumsMap)}
         onClose={() => setModalVisible(false)}
         onSave={handleSave}
       />
